@@ -18,7 +18,19 @@ def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True)
 
     if test_config is None:
-        app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
+        secret_key = os.getenv("SECRET_KEY")
+        insecure_keys = {
+            "",
+            "change-me",
+            "trekking-dev-secret-change-me",
+        }
+        if secret_key in insecure_keys:
+            raise RuntimeError(
+                "SECRET_KEY must be set to a strong, environment-specific value "
+                "in .env (see .env.example)."
+            )
+
+        app.config["SECRET_KEY"] = secret_key
         app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///trekking.db"
         app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     else:

@@ -3,7 +3,7 @@ from datetime import datetime
 from flask import Blueprint, app, flash, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
-from auth.routes import role_required
+from auth.routes import is_valid_email, is_valid_phone, role_required
 from constants import DIFFICULTIES, TREK_STATUSES
 from extensions import db
 from models import Booking, StaffProfile, Trek, User, TrekkerProfile
@@ -198,7 +198,7 @@ def create_trek():
 @admin_bp.route("/admin/treks/<int:trek_id>/edit", methods=["GET", "POST"])
 @role_required("admin")
 def edit_trek(trek_id):
-    trek = Trek.query.get_or_404(trek_id)
+    trek = Trek.query.filter_by(id=trek_id).first_or_404()
 
     if trek.status == "Archived":
         flash("Archived treks cannot be edited.", "warning")
@@ -229,7 +229,7 @@ def edit_trek(trek_id):
 @admin_bp.route("/admin/treks/<int:trek_id>/delete", methods=["POST"])
 @role_required("admin")
 def delete_trek(trek_id):
-    trek = Trek.query.get_or_404(trek_id)
+    trek = Trek.query.filter_by(id=trek_id).first_or_404()
 
     trek.status = "Archived"
     trek.assigned_staff_id = None
@@ -242,7 +242,7 @@ def delete_trek(trek_id):
 @admin_bp.route("/admin/treks/<int:trek_id>/restore", methods=["POST"])
 @role_required("admin")
 def restore_trek(trek_id):
-    trek = Trek.query.get_or_404(trek_id)
+    trek = Trek.query.filter_by(id=trek_id).first_or_404()
 
     if trek.status != "Archived":
         flash("Only archived treks can be restored.", "warning")
@@ -258,7 +258,7 @@ def restore_trek(trek_id):
 @admin_bp.route("/admin/treks/<int:trek_id>/assign", methods=["POST"])
 @role_required("admin")
 def assign_staff(trek_id):
-    trek = Trek.query.get_or_404(trek_id)
+    trek = Trek.query.filter_by(id=trek_id).first_or_404()
 
     if trek.status == "Archived":
         flash("Archived treks cannot be modified.", "warning")
@@ -337,6 +337,22 @@ def create_staff():
 
         if not name or not email or not password:
             flash("Name, email, and password are required.", "danger")
+            return render_template("admin/staff_form.html")
+
+        if len(name) > 100:
+            flash("Name is too long.", "danger")
+            return render_template("admin/staff_form.html")
+
+        if not is_valid_email(email):
+            flash("Please enter a valid email address.", "danger")
+            return render_template("admin/staff_form.html")
+
+        if len(password) < 8:
+            flash("Password must be at least 8 characters.", "danger")
+            return render_template("admin/staff_form.html")
+
+        if not is_valid_phone(phone):
+            flash("Please enter a valid phone number.", "danger")
             return render_template("admin/staff_form.html")
 
         if User.query.filter_by(email=email).first():
@@ -574,6 +590,18 @@ def edit_staff(user_id):
 
         if not name or not email:
             flash("Name and email are required.", "danger")
+            return render_template("admin/staff_form.html", staff=staff, edit_mode=True)
+
+        if len(name) > 100:
+            flash("Name is too long.", "danger")
+            return render_template("admin/staff_form.html", staff=staff, edit_mode=True)
+
+        if not is_valid_email(email):
+            flash("Please enter a valid email address.", "danger")
+            return render_template("admin/staff_form.html", staff=staff, edit_mode=True)
+
+        if not is_valid_phone(phone):
+            flash("Please enter a valid phone number.", "danger")
             return render_template("admin/staff_form.html", staff=staff, edit_mode=True)
 
         existing_user = User.query.filter(

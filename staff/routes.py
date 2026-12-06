@@ -132,7 +132,7 @@ def update_staff_trek(trek_id):
 @staff_bp.route("/staff/bookings/<int:booking_id>/status", methods=["POST"])
 @role_required("staff")
 def update_participant_status(booking_id):
-    booking = Booking.query.get_or_404(booking_id)
+    booking = Booking.query.filter_by(id=booking_id).first_or_404()
 
     get_assigned_trek_or_404(booking.trek_id)
 

@@ -1,4 +1,5 @@
-from models import StaffProfile, TrekkerProfile
+from extensions import db
+from models import Booking, StaffProfile, Trek, TrekkerProfile
 
 def parse_int(value, fallback=0):
     try:
@@ -55,13 +56,38 @@ def update_booking_status(booking, new_status):
                 "danger",
             )
 
+        active_booking = Booking.query.filter(
+            Booking.id != booking.id,
+            Booking.user_id == booking.user_id,
+            Booking.trek_id == booking.trek_id,
+            Booking.status == "Booked",
+        ).first()
+
+        if active_booking:
+            return (
+                "This trek already has an active booking.",
+                "danger",
+            )
+
         if booking.trek.available_slots <= 0:
             return (
                 "Cannot restore booking because the trek is full.",
                 "danger",
             )
 
-        booking.trek.available_slots -= 1
+        restored = db.session.execute(
+            db.update(Trek)
+            .where(Trek.id == booking.trek_id)
+            .where(Trek.status == "Open")
+            .where(Trek.available_slots > 0)
+            .values(available_slots=Trek.available_slots - 1)
+        ).rowcount
+
+        if restored != 1:
+            return (
+                "Cannot restore booking because the trek is full.",
+                "danger",
+            )
 
     # Booked -> Cancelled
     if old_status == "Booked" and new_status == "Cancelled":

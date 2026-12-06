@@ -1,4 +1,5 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
+from sqlalchemy.exc import IntegrityError
 
 from auth.routes import get_current_user, is_valid_phone, role_required
 from extensions import db
@@ -108,7 +109,12 @@ def user_treks():
 @role_required("trekker")
 def book_trek(trek_id):
     user = get_current_user()
-    trek = Trek.query.get_or_404(trek_id)
+    trek = (
+        Trek.query
+        .with_for_update()
+        .filter_by(id=trek_id)
+        .first_or_404()
+    )
 
     existing_booking = Booking.query.filter(
         Booking.user_id == user.id,
@@ -135,9 +141,25 @@ def book_trek(trek_id):
         payment_status="Pending",
     )
 
-    trek.available_slots -= 1
     db.session.add(booking)
-    db.session.commit()
+    slot_update = db.session.execute(
+        db.update(Trek)
+        .where(Trek.id == trek.id)
+        .where(Trek.status == "Open")
+        .where(Trek.available_slots > 0)
+        .values(available_slots=Trek.available_slots - 1)
+    )
+    if slot_update.rowcount != 1:
+        db.session.rollback()
+        flash("This trek is no longer open or is full.", "danger")
+        return redirect(url_for("user.user_treks"))
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("You already have an active booking for this trek.", "warning")
+        return redirect(url_for("user.user_treks"))
 
     flash("Trek booked successfully.", "success")
     return redirect(url_for("user.user_history"))

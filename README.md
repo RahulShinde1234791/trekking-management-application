@@ -37,10 +37,9 @@ Run this command to create the SQLite database and pre-create the admin user:
 python init_db.py
 ```
 
-Default development admin:
-
-- Email: `admin@trekking.local`
-- Password: `admin123`
+Copy `.env.example` to `.env`, then set `SECRET_KEY`, `ADMIN_EMAIL`, and
+`ADMIN_PASSWORD` before initializing the application. The configured admin
+password must not use a known default.
 
 ## Current Features
 

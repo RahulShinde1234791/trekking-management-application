@@ -11,7 +11,15 @@ ADMIN_EMAIL = os.getenv("ADMIN_EMAIL")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
 
 if not ADMIN_EMAIL or not ADMIN_PASSWORD:
-    raise RuntimeError("ADMIN_EMAIL and ADMIN_PASSWORD must be set in .env")
+    raise RuntimeError(
+        "ADMIN_EMAIL and ADMIN_PASSWORD must be set in .env "
+        "(see .env.example)."
+    )
+
+if ADMIN_PASSWORD in {"admin123", "password", "password123", "change-me"}:
+    raise RuntimeError(
+        "ADMIN_PASSWORD must be changed to a strong environment-specific value."
+    )
 
 
 def initialize_database():

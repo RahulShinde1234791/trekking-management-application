@@ -1,4 +1,8 @@
+import os
+
 import pytest
+
+os.environ.setdefault("SECRET_KEY", "test-secret-key")
 
 from app import create_app
 from models import User, Trek, Booking
@@ -565,6 +569,57 @@ def test_booking_status_transitions_update_slots_correctly(app):
         assert booking.status == "Completed"
         assert trek.available_slots == 4
 
+
+def test_cancelled_booking_cannot_be_restored_when_active_booking_exists(app):
+    with app.app_context():
+        trekker = User(
+            name="Duplicate Restoration",
+            email="duplicate-restoration@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+
+        trek = Trek(
+            name="Duplicate Restoration Trek",
+            location="Test Location",
+            difficulty="Easy",
+            duration_days=2,
+            available_slots=4,
+            status="Open",
+        )
+
+        db.session.add_all([trekker, trek])
+        db.session.flush()
+
+        active_booking = Booking(
+            user_id=trekker.id,
+            trek_id=trek.id,
+            status="Booked",
+            payment_status="Pending",
+        )
+        cancelled_booking = Booking(
+            user_id=trekker.id,
+            trek_id=trek.id,
+            status="Cancelled",
+            payment_status="Pending",
+        )
+
+        db.session.add_all([active_booking, cancelled_booking])
+        db.session.commit()
+
+        original_slots = trek.available_slots
+        message, category = update_booking_status(
+            cancelled_booking,
+            "Booked",
+        )
+
+        assert message == "This trek already has an active booking."
+        assert category == "danger"
+        assert cancelled_booking.status == "Cancelled"
+        assert trek.available_slots == original_slots
+
+
 def test_cancelled_booking_allows_new_booking_through_route(client, app):
     with app.app_context():
         trekker = User(
@@ -624,3 +679,97 @@ def test_cancelled_booking_allows_new_booking_through_route(client, app):
             "Booked",
         }
         assert trek.available_slots == 3
+
+
+def test_full_trek_route_does_not_create_booking_or_decrement_slots(client, app):
+    with app.app_context():
+        trekker = User(
+            name="Full Trek User",
+            email="full-trek-user@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        trek = Trek(
+            name="Full Trek",
+            location="Test Location",
+            difficulty="Easy",
+            duration_days=2,
+            available_slots=0,
+            status="Open",
+        )
+        db.session.add_all([trekker, trek])
+        db.session.commit()
+        trekker_id = trekker.id
+        trek_id = trek.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = trekker_id
+
+    response = client.post(
+        f"/user/treks/{trek_id}/book",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+
+    with app.app_context():
+        assert Booking.query.filter_by(
+            user_id=trekker_id,
+            trek_id=trek_id,
+        ).count() == 0
+        assert db.session.get(Trek, trek_id).available_slots == 0
+
+
+def test_admin_cannot_create_staff_with_invalid_email_or_short_password(client, app):
+    with app.app_context():
+        admin = User(
+            name="Validation Admin",
+            email="validation-admin@example.com",
+            password_hash=generate_password_hash("adminpassword"),
+            role="admin",
+            status="active",
+        )
+        db.session.add(admin)
+        db.session.commit()
+        admin_id = admin.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = admin_id
+
+    invalid_email_response = client.post(
+        "/admin/staff/create",
+        data={
+            "name": "Invalid Email Staff",
+            "email": "not-an-email",
+            "phone": "",
+            "contact_details": "",
+            "experience_years": "2",
+            "password": "validpassword",
+        },
+        follow_redirects=False,
+    )
+
+    short_password_response = client.post(
+        "/admin/staff/create",
+        data={
+            "name": "Short Password Staff",
+            "email": "short-password@example.com",
+            "phone": "",
+            "contact_details": "",
+            "experience_years": "2",
+            "password": "short",
+        },
+        follow_redirects=False,
+    )
+
+    assert invalid_email_response.status_code == 200
+    assert short_password_response.status_code == 200
+
+    with app.app_context():
+        assert User.query.filter_by(
+            email="not-an-email",
+        ).first() is None
+        assert User.query.filter_by(
+            email="short-password@example.com",
+        ).first() is None
