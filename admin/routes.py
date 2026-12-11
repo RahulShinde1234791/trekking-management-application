@@ -377,6 +377,7 @@ def create_staff():
         contact_details = request.form.get("contact_details", "").strip()
         experience_years = request.form.get("experience_years", "0").strip()
         bio = request.form.get("bio", "").strip()
+        new_password = request.form.get("password", "")
         password = request.form.get("password", "")
 
         if not name or not email or not password:
@@ -658,6 +659,7 @@ def edit_staff(user_id):
         contact_details = request.form.get("contact_details", "").strip()
         experience_years = request.form.get("experience_years", "0").strip()
         bio = request.form.get("bio", "").strip()
+        new_password = request.form.get("password", "")
 
         if not name or not email:
             flash("Name and email are required.", "danger")
@@ -694,9 +696,15 @@ def edit_staff(user_id):
             flash("Experience must be a number.", "danger")
             return render_template("admin/staff_form.html", staff=staff, edit_mode=True)
 
+        if new_password and len(new_password) < 8:
+            flash("Password must be at least 8 characters.", "danger")
+            return render_template("admin/staff_form.html", staff=staff, edit_mode=True)
+
         staff.name = name
         staff.email = email
         staff.phone = phone
+        if new_password:
+            staff.password_hash = generate_password_hash(new_password)
         staff.staff_profile.contact_details = contact_details
         staff.staff_profile.experience_years = experience_value
         staff.staff_profile.bio = bio

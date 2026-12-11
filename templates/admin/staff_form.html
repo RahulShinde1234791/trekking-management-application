@@ -81,19 +81,19 @@
                             rows="3"
                         >{{ request.form.get('bio', (staff.staff_profile.bio or '') if edit_mode else '') }}</textarea>
                     </div>
-                    {% if not edit_mode %}
-                        <div class="mb-3">
-                            <label class="form-label" for="password">Temporary Password</label>
-                            <input
-                                class="form-control"
-                                id="password"
-                                name="password"
-                                type="password"
-                                minlength="8"
-                                required
-                            >
-                        </div>
-                    {% endif %}
+                    <div class="mb-3">
+                        <label class="form-label" for="password">
+                            {{ "New Password (leave blank to keep current)" if edit_mode else "Temporary Password" }}
+                        </label>
+                        <input
+                            class="form-control"
+                            id="password"
+                            name="password"
+                            type="password"
+                            minlength="8"
+                            {% if not edit_mode %}required{% endif %}
+                        >
+                    </div>
                     <button class="btn btn-primary" type="submit">
                         {{ "Save Changes" if edit_mode else "Add Staff" }}
                     </button>

@@ -1851,3 +1851,94 @@ def test_admin_update_booking_payment_status_and_cancelled_guard(client, app):
     with app.app_context():
         assert db.session.get(Booking, b_active_id).payment_status == "Paid"
         assert db.session.get(Booking, b_cancelled_id).payment_status == "Pending"
+
+
+def test_admin_can_reset_staff_password_or_leave_unchanged(client, app):
+    with app.app_context():
+        admin = User(
+            name="Staff Pw Admin",
+            email="staff-pw-admin@example.com",
+            password_hash=generate_password_hash("adminpassword"),
+            role="admin",
+            status="active",
+        )
+        staff = User(
+            name="Staff Target",
+            email="staff-target@example.com",
+            password_hash=generate_password_hash("initialpass123"),
+            role="staff",
+            status="active",
+        )
+        staff.staff_profile = StaffProfile(
+            staff_code="STF-9200",
+            approval_status="approved",
+        )
+        db.session.add_all([admin, staff])
+        db.session.commit()
+        admin_id = admin.id
+        staff_id = staff.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = admin_id
+
+    # Leaving password blank keeps the existing password working.
+    keep_res = client.post(
+        f"/admin/staff/{staff_id}/edit",
+        data={
+            "name": "Staff Target",
+            "email": "staff-target@example.com",
+            "phone": "",
+            "contact_details": "",
+            "experience_years": "2",
+            "bio": "",
+            "password": "",
+        },
+        follow_redirects=False,
+    )
+    assert keep_res.status_code == 302
+
+    # Short password is rejected.
+    short_res = client.post(
+        f"/admin/staff/{staff_id}/edit",
+        data={
+            "name": "Staff Target",
+            "email": "staff-target@example.com",
+            "phone": "",
+            "contact_details": "",
+            "experience_years": "2",
+            "bio": "",
+            "password": "short",
+        },
+        follow_redirects=False,
+    )
+    assert short_res.status_code == 200
+
+    # Valid new password replaces the old one.
+    reset_res = client.post(
+        f"/admin/staff/{staff_id}/edit",
+        data={
+            "name": "Staff Target",
+            "email": "staff-target@example.com",
+            "phone": "",
+            "contact_details": "",
+            "experience_years": "2",
+            "bio": "",
+            "password": "resetpassword123",
+        },
+        follow_redirects=False,
+    )
+    assert reset_res.status_code == 302
+
+    client.post("/logout")
+
+    old_login = client.post(
+        "/login",
+        data={"email": "staff-target@example.com", "password": "initialpass123"},
+    )
+    assert old_login.status_code == 200
+
+    new_login = client.post(
+        "/login",
+        data={"email": "staff-target@example.com", "password": "resetpassword123"},
+    )
+    assert new_login.status_code == 302
