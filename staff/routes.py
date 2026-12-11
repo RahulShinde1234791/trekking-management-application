@@ -1,16 +1,23 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
+from sqlalchemy.orm import selectinload
 
 from auth.routes import get_current_user, is_valid_phone, role_required
+from constants import BOOKING_STATUSES, STAFF_TREK_STATUSES
 from extensions import db
 from models import Trek, Booking
 from utils import complete_booked_participants, update_booking_status
 from . import staff_bp
 
-def get_assigned_trek_or_404(trek_id):
+def get_assigned_trek_or_404(trek_id, *, load_bookings=False):
     staff = get_current_user()
-    return Trek.query.filter_by(
+    query = Trek.query
+    if load_bookings:
+        query = query.options(
+            selectinload(Trek.bookings).joinedload(Booking.user),
+        )
+    return query.filter_by(
         id=trek_id,
-        assigned_staff_id=staff.id
+        assigned_staff_id=staff.id,
     ).first_or_404()
 
 @staff_bp.route("/staff/dashboard")
@@ -20,6 +27,7 @@ def staff_dashboard():
 
     treks = (
         Trek.query
+        .options(selectinload(Trek.bookings))
         .filter_by(assigned_staff_id=staff.id)
         .order_by(Trek.start_date.asc().nullslast(), Trek.name.asc())
         .all()
@@ -61,13 +69,16 @@ def staff_profile():
                 flash("Experience must be a number.", "danger")
                 return render_template("staff/profile.html", staff=staff)
 
+        contact_details = request.form.get("contact_details", "").strip()
+        if len(contact_details) > 150:
+            flash("Contact details must be 150 characters or fewer.", "danger")
+            return render_template("staff/profile.html", staff=staff)
+
         staff.name = name
         staff.phone = phone
 
         if profile:
-            profile.contact_details = request.form.get(
-                "contact_details", ""
-            ).strip()
+            profile.contact_details = contact_details
             profile.bio = request.form.get("bio", "").strip()
             profile.experience_years = experience_value
 
@@ -81,7 +92,7 @@ def staff_profile():
 @staff_bp.route("/staff/treks/<int:trek_id>")
 @role_required("staff")
 def staff_trek_detail(trek_id):
-    trek = get_assigned_trek_or_404(trek_id)
+    trek = get_assigned_trek_or_404(trek_id, load_bookings=True)
     return render_template("staff/trek_detail.html", trek=trek)
 
 @staff_bp.route("/staff/treks/<int:trek_id>/update", methods=["POST"])
@@ -99,9 +110,27 @@ def update_staff_trek(trek_id):
 
     status = request.form.get("status", "").strip()
 
-    if status not in ["Open", "Closed", "Ongoing", "Completed"]:
+    if status not in STAFF_TREK_STATUSES:
         flash(
             "Staff can update trek status only to Open, Closed, Ongoing, or Completed.",
+            "danger",
+        )
+        return redirect(
+            url_for("staff.staff_trek_detail", trek_id=trek.id)
+        )
+
+    if trek.status == "Pending" and status != "Pending":
+        flash(
+            "Pending treks must be approved by an administrator before opening.",
+            "warning",
+        )
+        return redirect(
+            url_for("staff.staff_trek_detail", trek_id=trek.id)
+        )
+
+    if trek.status == "Completed" and status != "Completed":
+        flash(
+            "Completed treks cannot be reopened.",
             "danger",
         )
         return redirect(
@@ -136,7 +165,7 @@ def update_participant_status(booking_id):
 
     status = request.form.get("status", "").strip()
 
-    if status not in ["Booked", "Cancelled", "Completed"]:
+    if status not in BOOKING_STATUSES:
         flash("Invalid booking status.", "danger")
         return redirect(
             url_for("staff.staff_trek_detail", trek_id=booking.trek_id)

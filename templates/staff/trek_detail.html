@@ -19,19 +19,29 @@
             <div class="card-body">
                 <form method="post" action="{{ url_for('staff.update_staff_trek', trek_id=trek.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% set trek_locked = trek.status in ["Completed", "Pending"] %}
                     <div class="mb-3">
                         <label class="form-label" for="available_slots">Available Slots</label>
-                        <input class="form-control" id="available_slots" name="available_slots" type="number" min="0" value="{{ trek.available_slots }}" required>
+                        <input class="form-control" id="available_slots" name="available_slots" type="number" min="0" value="{{ trek.available_slots }}" {% if trek_locked %}disabled{% endif %} required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="status">Trek Status</label>
-                        <select class="form-select" id="status" name="status">
-                            {% for status in ["Open", "Closed", "Ongoing", "Completed"] %}
-                                <option value="{{ status }}" {% if trek.status == status %}selected{% endif %}>{{ status }}</option>
-                            {% endfor %}
+                        <select class="form-select" id="status" name="status" {% if trek_locked %}disabled{% endif %}>
+                            {% if trek.status == "Pending" %}
+                                <option value="Pending" selected>Pending</option>
+                            {% else %}
+                                {% for status in ["Open", "Closed", "Ongoing", "Completed"] %}
+                                    <option value="{{ status }}" {% if trek.status == status %}selected{% endif %}>{{ status }}</option>
+                                {% endfor %}
+                            {% endif %}
                         </select>
                     </div>
-                    <button class="btn btn-primary w-100" type="submit">Update Trek</button>
+                    {% if trek.status == "Completed" %}
+                        <p class="text-muted small mb-2">Completed treks cannot be reopened.</p>
+                    {% elif trek.status == "Pending" %}
+                        <p class="text-muted small mb-2">Pending treks require administrator approval before opening.</p>
+                    {% endif %}
+                    <button class="btn btn-primary w-100" type="submit" {% if trek_locked %}disabled{% endif %}>Update Trek</button>
                 </form>
             </div>
         </div>

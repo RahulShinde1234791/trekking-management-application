@@ -33,6 +33,7 @@
                     <th>Name</th>
                     <th>Location</th>
                     <th>Difficulty</th>
+                    <th>Price</th>
                     <th>Slots</th>
                     <th>Status</th>
                     <th>Staff</th>
@@ -57,6 +58,8 @@
                             {{ trek.difficulty }}
                         </span>
                     </td>
+
+                    <td>{{ "₹" ~ trek.price if trek.price > 0 else "Free" }}</td>
 
                     <td>{{ trek.available_slots }}</td>
 
@@ -178,7 +181,7 @@
 
             {% else %}
 
-                <tr><td colspan="8"><div class="empty-state"><strong>No treks found</strong><span>Create a trek to get started, or adjust your search.</span></div></td></tr>
+                <tr><td colspan="9"><div class="empty-state"><strong>No treks found</strong><span>Create a trek to get started, or adjust your search.</span></div></td></tr>
 
             {% endfor %}
 
@@ -189,5 +192,7 @@
     </div>
 
 </div>
+
+{% include "_pagination.html" %}
 
 {% endblock %}

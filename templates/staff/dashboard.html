@@ -27,7 +27,7 @@
                         </span>
                     </td>
                     <td>{{ trek.available_slots }}</td>
-                    <td>{{ trek.bookings|length }}</td>
+                    <td>{{ trek.bookings|selectattr("status", "in", ["Booked", "Completed"])|list|length }}</td>
                     <td class="text-end">
                         <a class="btn btn-sm btn-primary" href="{{ url_for('staff.staff_trek_detail', trek_id=trek.id) }}">Manage</a>
                     </td>

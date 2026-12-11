@@ -17,26 +17,26 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label" for="name">Name</label>
-                            <input class="form-control" id="name" name="name" value="{{ staff.name }}" required>
+                            <input class="form-control" id="name" name="name" value="{{ request.form.get('name', staff.name) }}" required>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label" for="phone">Phone</label>
-                            <input class="form-control" id="phone" name="phone" value="{{ staff.phone or '' }}">
+                            <input class="form-control" id="phone" name="phone" value="{{ request.form.get('phone', staff.phone or '') }}">
                         </div>
                     </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label" for="experience_years">Experience Years</label>
-                            <input class="form-control" id="experience_years" name="experience_years" type="number" min="0" value="{{ staff.staff_profile.experience_years if staff.staff_profile else 0 }}">
+                            <input class="form-control" id="experience_years" name="experience_years" type="number" min="0" value="{{ request.form.get('experience_years', staff.staff_profile.experience_years if staff.staff_profile else 0) }}">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label" for="contact_details">Additional Contact Details</label>
-                            <input class="form-control" id="contact_details" name="contact_details" value="{{ staff.staff_profile.contact_details if staff.staff_profile else '' }}">
+                            <input class="form-control" id="contact_details" name="contact_details" value="{{ request.form.get('contact_details', (staff.staff_profile.contact_details or '') if staff.staff_profile else '') }}">
                         </div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="bio">Bio</label>
-                        <textarea class="form-control" id="bio" name="bio" rows="4">{{ staff.staff_profile.bio if staff.staff_profile else '' }}</textarea>
+                        <textarea class="form-control" id="bio" name="bio" rows="4">{{ request.form.get('bio', (staff.staff_profile.bio or '') if staff.staff_profile else '') }}</textarea>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <button class="btn btn-primary" type="submit">Save Profile</button>

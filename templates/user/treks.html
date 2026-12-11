@@ -45,6 +45,7 @@
                 <div class="trek-card-details">
                     <span>{{ trek.duration_days }} days</span>
                     <span>{{ trek.available_slots }} slots</span>
+                    <span>{{ "₹" ~ trek.price if trek.price > 0 else "Free" }}</span>
                 </div>
 
                 <div class="trek-card-footer">

@@ -20,7 +20,7 @@
 <div class="card">
     <div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
-            <thead><tr><th>ID</th><th>User</th><th>Trek</th><th>Trek Status</th><th>Booking Date</th><th>Booking Status</th><th>Payment</th></tr></thead>
+            <thead><tr><th>ID</th><th>User</th><th>Trek</th><th>Trek Status</th><th>Price</th><th>Booking Date</th><th>Booking Status</th><th>Payment</th><th>Update Payment</th></tr></thead>
             <tbody>
             {% for booking in bookings %}
                 <tr>
@@ -32,6 +32,7 @@
                             {{ booking.trek.status }}
                         </span>
                     </td>
+                    <td>{{ "₹" ~ booking.trek.price if booking.trek.price > 0 else "Free" }}</td>
                     <td>{{ booking.booking_date.strftime('%d %b %Y') }}</td>
                     <td>
                         <span class="badge badge-status-{{ booking.status|lower }}">
@@ -43,12 +44,24 @@
                             {{ booking.payment_status }}
                         </span>
                     </td>
+                    <td>
+                        <form class="d-flex gap-2" method="post" action="{{ url_for('admin.update_booking_payment', booking_id=booking.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <select class="form-select form-select-sm" name="payment_status" aria-label="Payment status for booking {{ booking.id }}">
+                                {% for ps in ["Pending", "Paid", "Failed", "Refunded"] %}
+                                    <option value="{{ ps }}" {% if booking.payment_status == ps %}selected{% endif %}>{{ ps }}</option>
+                                {% endfor %}
+                            </select>
+                            <button class="btn btn-sm btn-outline-primary">Save</button>
+                        </form>
+                    </td>
                 </tr>
             {% else %}
-                <tr><td colspan="7"><div class="empty-state"><strong>No bookings found</strong><span>Try another search term.</span></div></td></tr>
+                <tr><td colspan="9"><div class="empty-state"><strong>No bookings found</strong><span>Try another search term.</span></div></td></tr>
             {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+{% include "_pagination.html" %}
 {% endblock %}

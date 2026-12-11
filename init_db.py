@@ -7,8 +7,8 @@ from models import Booking, StaffProfile, Trek, User
 
 load_dotenv()
 
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().lower()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 
 if not ADMIN_EMAIL or not ADMIN_PASSWORD:
     raise RuntimeError(

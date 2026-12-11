@@ -18,6 +18,7 @@
                 <tr>
                     <th>Trek</th>
                     <th>Location</th>
+                    <th>Price</th>
                     <th>Booking Date</th>
                     <th>Trek Status</th>
                     <th>Payment</th>
@@ -29,6 +30,7 @@
                 <tr>
                     <td>{{ booking.trek.name }}</td>
                     <td>{{ booking.trek.location }}</td>
+                    <td>{{ "₹" ~ booking.trek.price if booking.trek.price > 0 else "Free" }}</td>
                     <td>{{ booking.booking_date.strftime('%d %b %Y') }}</td>
                     <td>
                         <span class="badge badge-trek-status-{{ booking.trek.status|lower }}">
@@ -37,9 +39,16 @@
                     </td>
 
                     <td>
-                        <span class="badge badge-payment-{{ booking.payment_status|lower }}">
-                            {{ booking.payment_status }}
-                        </span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge badge-payment-{{ booking.payment_status|lower }}">
+                                {{ booking.payment_status }}
+                            </span>
+                            {% if booking.status == "Booked" and booking.payment_status in ["Pending", "Failed"] and booking.trek.status not in ["Completed", "Archived"] %}
+                                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('user.pay_booking', booking_id=booking.id) }}">
+                                    {{ "Retry" if booking.payment_status == "Failed" else "Pay" }}
+                                </a>
+                            {% endif %}
+                        </div>
                     </td>
                     <td>
                         {% if booking.status == "Booked" and booking.trek.status in ["Open", "Closed"] %}
@@ -55,10 +64,11 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="6"><div class="empty-state"><strong>Your story starts here</strong><span>You haven’t booked a trek yet.</span><a href="{{ url_for('user.user_treks') }}" class="btn btn-primary btn-sm mt-2">Explore treks</a></div></td></tr>
+                <tr><td colspan="7"><div class="empty-state"><strong>Your story starts here</strong><span>You haven’t booked a trek yet.</span><a href="{{ url_for('user.user_treks') }}" class="btn btn-primary btn-sm mt-2">Explore treks</a></div></td></tr>
             {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+{% include "_pagination.html" %}
 {% endblock %}

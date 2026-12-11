@@ -5,10 +5,14 @@ import pytest
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
 
 from app import create_app
-from models import StaffProfile, Trek, User, Booking
+from models import StaffProfile, Trek, TrekkerProfile, User, Booking
 from werkzeug.security import generate_password_hash
 from extensions import db
-from utils import update_booking_status
+from utils import (
+    generate_staff_code,
+    generate_trekker_code,
+    update_booking_status,
+)
 
 @pytest.fixture
 def app():
@@ -1275,3 +1279,575 @@ def test_static_assets_include_cache_max_age(client):
     res = client.get("/static/images/mountain_scenery.webp")
     assert res.status_code == 200
     assert "max-age=3600" in res.headers.get("Cache-Control", "")
+
+
+def test_csrf_enforced_when_enabled():
+    csrf_app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "csrf-test-secret",
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "WTF_CSRF_ENABLED": True,
+    })
+    with csrf_app.app_context():
+        db.create_all()
+        user = User(
+            name="CSRF Trekker",
+            email="csrf-trekker@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        db.session.add(user)
+        db.session.commit()
+
+    csrf_client = csrf_app.test_client()
+    missing_token = csrf_client.post(
+        "/login",
+        data={"email": "csrf-trekker@example.com", "password": "password123"},
+    )
+    assert missing_token.status_code == 400
+
+    login_page = csrf_client.get("/login")
+    html = login_page.get_data(as_text=True)
+    marker = 'name="csrf_token" value="'
+    start = html.index(marker) + len(marker)
+    token = html[start:html.index('"', start)]
+
+    valid_res = csrf_client.post(
+        "/login",
+        data={
+            "csrf_token": token,
+            "email": "csrf-trekker@example.com",
+            "password": "password123",
+        },
+        follow_redirects=False,
+    )
+    assert valid_res.status_code == 302
+
+
+def test_admin_archive_blocked_when_active_booking_exists_and_allowed_otherwise(client, app):
+    with app.app_context():
+        admin = User(
+            name="Archive Admin",
+            email="archive-admin@example.com",
+            password_hash=generate_password_hash("adminpassword"),
+            role="admin",
+            status="active",
+        )
+        trekker = User(
+            name="Archive Trekker",
+            email="archive-trekker@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        trek = Trek(
+            name="Archivable Trek",
+            location="Spiti",
+            difficulty="Moderate",
+            duration_days=5,
+            available_slots=4,
+            status="Open",
+        )
+        db.session.add_all([admin, trekker, trek])
+        db.session.flush()
+
+        booking = Booking(user_id=trekker.id, trek_id=trek.id, status="Booked")
+        db.session.add(booking)
+        db.session.commit()
+        admin_id = admin.id
+        trek_id = trek.id
+        booking_id = booking.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = admin_id
+
+    blocked = client.post(f"/admin/treks/{trek_id}/delete", follow_redirects=False)
+    assert blocked.status_code == 302
+    with app.app_context():
+        assert db.session.get(Trek, trek_id).status == "Open"
+
+        db.session.get(Booking, booking_id).status = "Cancelled"
+        db.session.commit()
+
+    archived = client.post(f"/admin/treks/{trek_id}/delete", follow_redirects=False)
+    assert archived.status_code == 302
+    with app.app_context():
+        assert db.session.get(Trek, trek_id).status == "Archived"
+
+    restored = client.post(f"/admin/treks/{trek_id}/restore", follow_redirects=False)
+    assert restored.status_code == 302
+    with app.app_context():
+        assert db.session.get(Trek, trek_id).status == "Closed"
+
+
+def test_staff_cannot_open_pending_or_reopen_completed_trek(client, app):
+    with app.app_context():
+        staff = User(
+            name="Guard Staff",
+            email="guard-staff@example.com",
+            password_hash=generate_password_hash("staffpassword"),
+            role="staff",
+            status="active",
+        )
+        staff.staff_profile = StaffProfile(
+            staff_code="STF-9100",
+            approval_status="approved",
+        )
+        db.session.add(staff)
+        db.session.flush()
+
+        pending_trek = Trek(
+            name="Pending Trek",
+            location="Leh",
+            difficulty="Hard",
+            duration_days=4,
+            available_slots=5,
+            status="Pending",
+            assigned_staff_id=staff.id,
+        )
+        completed_trek = Trek(
+            name="Done Trek",
+            location="Leh",
+            difficulty="Easy",
+            duration_days=2,
+            available_slots=5,
+            status="Completed",
+            assigned_staff_id=staff.id,
+        )
+        db.session.add_all([pending_trek, completed_trek])
+        db.session.commit()
+        staff_id = staff.id
+        pending_id = pending_trek.id
+        completed_id = completed_trek.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = staff_id
+
+    client.post(
+        f"/staff/treks/{pending_id}/update",
+        data={"available_slots": "5", "status": "Open"},
+    )
+    client.post(
+        f"/staff/treks/{completed_id}/update",
+        data={"available_slots": "5", "status": "Open"},
+    )
+
+    with app.app_context():
+        assert db.session.get(Trek, pending_id).status == "Pending"
+        assert db.session.get(Trek, completed_id).status == "Completed"
+
+
+def test_staff_dashboard_excludes_cancelled_from_registered_count(client, app):
+    with app.app_context():
+        staff = User(
+            name="Count Staff",
+            email="count-staff@example.com",
+            password_hash=generate_password_hash("staffpassword"),
+            role="staff",
+            status="active",
+        )
+        staff.staff_profile = StaffProfile(
+            staff_code="STF-9101",
+            approval_status="approved",
+        )
+        t1 = User(
+            name="T1",
+            email="t1@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        t2 = User(
+            name="T2",
+            email="t2@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        db.session.add_all([staff, t1, t2])
+        db.session.flush()
+
+        trek = Trek(
+            name="Headcount Trek",
+            location="Coorg",
+            difficulty="Easy",
+            duration_days=2,
+            available_slots=5,
+            status="Open",
+            assigned_staff_id=staff.id,
+        )
+        db.session.add(trek)
+        db.session.flush()
+
+        db.session.add_all([
+            Booking(user_id=t1.id, trek_id=trek.id, status="Booked"),
+            Booking(user_id=t2.id, trek_id=trek.id, status="Cancelled"),
+        ])
+        db.session.commit()
+        staff_id = staff.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = staff_id
+
+    res = client.get("/staff/dashboard")
+    assert res.status_code == 200
+    assert b"<td>1</td>" in res.data
+
+
+def test_generate_profile_codes_skip_existing_collisions(app):
+    with app.app_context():
+        u1 = User(
+            name="S1",
+            email="s1@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="staff",
+            status="active",
+        )
+        u1.staff_profile = StaffProfile(staff_code="STF-0002", approval_status="approved")
+        u2 = User(
+            name="U2",
+            email="u2@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        u2.trekker_profile = TrekkerProfile(trekker_code="TRK-0002")
+        db.session.add_all([u1, u2])
+        db.session.commit()
+
+        assert generate_staff_code() == "STF-0003"
+        assert generate_trekker_code() == "TRK-0003"
+
+
+def test_user_treks_filters_and_pagination(client, app):
+    with app.app_context():
+        trekker = User(
+            name="Filter User",
+            email="filter-user@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        trek1 = Trek(
+            name="Valley Walk",
+            location="Kashmir",
+            difficulty="Easy",
+            duration_days=3,
+            available_slots=5,
+            status="Open",
+        )
+        trek2 = Trek(
+            name="Ridge Climb",
+            location="Sikkim",
+            difficulty="Hard",
+            duration_days=6,
+            available_slots=5,
+            status="Open",
+        )
+        db.session.add_all([trekker, trek1, trek2])
+        db.session.flush()
+
+        # Create 22 treks / bookings for history pagination check
+        for idx in range(22):
+            extra_trek = Trek(
+                name=f"Paged Trek {idx}",
+                location="Alps",
+                difficulty="Easy",
+                duration_days=1,
+                available_slots=5,
+                status="Completed",
+            )
+            db.session.add(extra_trek)
+            db.session.flush()
+            db.session.add(
+                Booking(user_id=trekker.id, trek_id=extra_trek.id, status="Completed")
+            )
+        db.session.commit()
+        trekker_id = trekker.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = trekker_id
+
+    filtered = client.get("/user/treks?difficulty=Easy&location=Kashmir")
+    assert filtered.status_code == 200
+    assert b"Valley Walk" in filtered.data
+    assert b"Ridge Climb" not in filtered.data
+
+    page1 = client.get("/user/history?page=1")
+    page2 = client.get("/user/history?page=2")
+    assert page1.status_code == 200
+    assert page2.status_code == 200
+    assert b"Page 1 of 2" in page1.data
+    assert b"Page 2 of 2" in page2.data
+
+
+def test_admin_cannot_set_archived_status_via_trek_form(client, app):
+    with app.app_context():
+        admin = User(
+            name="Form Guard Admin",
+            email="form-guard-admin@example.com",
+            password_hash=generate_password_hash("adminpassword"),
+            role="admin",
+            status="active",
+        )
+        db.session.add(admin)
+        db.session.commit()
+        admin_id = admin.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = admin_id
+
+    res = client.post(
+        "/admin/treks/create",
+        data={
+            "name": "Sneaky Archived Trek",
+            "location": "Nepal",
+            "difficulty": "Easy",
+            "duration_days": "3",
+            "available_slots": "5",
+            "status": "Archived",
+            "start_date": "",
+            "end_date": "",
+            "assigned_staff_id": "",
+        },
+        follow_redirects=False,
+    )
+    assert res.status_code == 200
+    with app.app_context():
+        assert Trek.query.filter_by(name="Sneaky Archived Trek").first() is None
+
+
+def test_user_dashboard_shows_already_booked_indicator(client, app):
+    with app.app_context():
+        trekker = User(
+            name="Dash User",
+            email="dash-user@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        trek = Trek(
+            name="Dash Trek",
+            location="Manali",
+            difficulty="Easy",
+            duration_days=2,
+            available_slots=5,
+            status="Open",
+        )
+        db.session.add_all([trekker, trek])
+        db.session.flush()
+        db.session.add(Booking(user_id=trekker.id, trek_id=trek.id, status="Booked"))
+        db.session.commit()
+        trekker_id = trekker.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = trekker_id
+
+    res = client.get("/user/dashboard")
+    assert res.status_code == 200
+    assert b"Already booked" in res.data
+
+
+def test_paid_trek_booking_checkout_and_ownership(client, app):
+    with app.app_context():
+        admin = User(
+            name="Price Admin",
+            email="price-admin@example.com",
+            password_hash=generate_password_hash("adminpassword"),
+            role="admin",
+            status="active",
+        )
+        trekker = User(
+            name="Paying Trekker",
+            email="paying-trekker@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        other_trekker = User(
+            name="Other Trekker",
+            email="other-trekker@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        db.session.add_all([admin, trekker, other_trekker])
+        db.session.commit()
+        admin_id = admin.id
+        trekker_id = trekker.id
+        other_id = other_trekker.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = admin_id
+
+    create_res = client.post(
+        "/admin/treks/create",
+        data={
+            "name": "Priced Trek",
+            "location": "Uttarakhand",
+            "difficulty": "Moderate",
+            "duration_days": "4",
+            "available_slots": "5",
+            "price": "2500",
+            "status": "Open",
+            "start_date": "",
+            "end_date": "",
+            "assigned_staff_id": "",
+        },
+        follow_redirects=False,
+    )
+    assert create_res.status_code == 302
+
+    with app.app_context():
+        trek = Trek.query.filter_by(name="Priced Trek").first()
+        assert trek is not None
+        assert trek.price == 2500
+        trek_id = trek.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = trekker_id
+
+    book_res = client.post(f"/user/treks/{trek_id}/book", follow_redirects=False)
+    assert book_res.status_code == 302
+    assert "/user/bookings/" in book_res.headers["Location"]
+    assert book_res.headers["Location"].endswith("/pay")
+
+    with app.app_context():
+        booking = Booking.query.filter_by(user_id=trekker_id, trek_id=trek_id).first()
+        assert booking.payment_status == "Pending"
+        booking_id = booking.id
+
+    # Another user cannot pay for someone else's booking.
+    with client.session_transaction() as session:
+        session["user_id"] = other_id
+    assert client.get(f"/user/bookings/{booking_id}/pay").status_code == 404
+
+    with client.session_transaction() as session:
+        session["user_id"] = trekker_id
+
+    fail_res = client.post(
+        f"/user/bookings/{booking_id}/pay",
+        data={"action": "fail"},
+        follow_redirects=False,
+    )
+    assert fail_res.status_code == 302
+    with app.app_context():
+        assert db.session.get(Booking, booking_id).payment_status == "Failed"
+
+    pay_res = client.post(
+        f"/user/bookings/{booking_id}/pay",
+        data={"action": "success"},
+        follow_redirects=False,
+    )
+    assert pay_res.status_code == 302
+    with app.app_context():
+        assert db.session.get(Booking, booking_id).payment_status == "Paid"
+
+
+def test_cancelling_paid_booking_auto_refunds_payment(client, app):
+    with app.app_context():
+        trekker = User(
+            name="Refund Trekker",
+            email="refund-trekker@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        trek = Trek(
+            name="Refund Trek",
+            location="Himachal",
+            difficulty="Easy",
+            duration_days=3,
+            available_slots=4,
+            price=1800,
+            status="Open",
+        )
+        db.session.add_all([trekker, trek])
+        db.session.flush()
+        booking = Booking(
+            user_id=trekker.id,
+            trek_id=trek.id,
+            status="Booked",
+            payment_status="Paid",
+        )
+        db.session.add(booking)
+        db.session.commit()
+        trekker_id = trekker.id
+        trek_id = trek.id
+        booking_id = booking.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = trekker_id
+
+    res = client.post(f"/user/bookings/{booking_id}/cancel", follow_redirects=False)
+    assert res.status_code == 302
+
+    with app.app_context():
+        booking = db.session.get(Booking, booking_id)
+        trek = db.session.get(Trek, trek_id)
+        assert booking.status == "Cancelled"
+        assert booking.payment_status == "Refunded"
+        assert trek.available_slots == 5
+
+
+def test_admin_update_booking_payment_status_and_cancelled_guard(client, app):
+    with app.app_context():
+        admin = User(
+            name="Pay Admin",
+            email="pay-admin@example.com",
+            password_hash=generate_password_hash("adminpassword"),
+            role="admin",
+            status="active",
+        )
+        trekker = User(
+            name="Pay User",
+            email="pay-user@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        trek = Trek(
+            name="Admin Pay Trek",
+            location="Goa",
+            difficulty="Easy",
+            duration_days=2,
+            available_slots=5,
+            price=1000,
+            status="Open",
+        )
+        db.session.add_all([admin, trekker, trek])
+        db.session.flush()
+        b_active = Booking(
+            user_id=trekker.id,
+            trek_id=trek.id,
+            status="Booked",
+            payment_status="Pending",
+        )
+        b_cancelled = Booking(
+            user_id=trekker.id,
+            trek_id=trek.id,
+            status="Cancelled",
+            payment_status="Pending",
+        )
+        db.session.add_all([b_active, b_cancelled])
+        db.session.commit()
+        admin_id = admin.id
+        b_active_id = b_active.id
+        b_cancelled_id = b_cancelled.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = admin_id
+
+    client.post(
+        f"/admin/bookings/{b_active_id}/payment",
+        data={"payment_status": "Paid"},
+    )
+    client.post(
+        f"/admin/bookings/{b_cancelled_id}/payment",
+        data={"payment_status": "Paid"},
+    )
+
+    with app.app_context():
+        assert db.session.get(Booking, b_active_id).payment_status == "Paid"
+        assert db.session.get(Booking, b_cancelled_id).payment_status == "Pending"

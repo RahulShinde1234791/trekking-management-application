@@ -17,56 +17,63 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label" for="name">Trek Name</label>
-                            <input class="form-control" id="name" name="name" value="{{ trek.name if trek else '' }}" required>
+                            <input class="form-control" id="name" name="name" value="{{ request.form.get('name', trek.name if trek else '') }}" required>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label" for="location">Location</label>
-                            <input class="form-control" id="location" name="location" value="{{ trek.location if trek else '' }}" required>
+                            <input class="form-control" id="location" name="location" value="{{ request.form.get('location', trek.location if trek else '') }}" required>
                         </div>
                     </div>
                     <h2 class="form-section-label">Schedule and availability</h2>
                     <div class="row">
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-3 mb-3">
                             <label class="form-label" for="difficulty">Difficulty</label>
+                            {% set selected_difficulty = request.form.get('difficulty', trek.difficulty if trek else '') %}
                             <select class="form-select" id="difficulty" name="difficulty" required>
                                 {% for difficulty in ["Easy", "Moderate", "Hard"] %}
-                                    <option value="{{ difficulty }}" {% if trek and trek.difficulty == difficulty %}selected{% endif %}>{{ difficulty }}</option>
+                                    <option value="{{ difficulty }}" {% if selected_difficulty == difficulty %}selected{% endif %}>{{ difficulty }}</option>
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-3 mb-3">
                             <label class="form-label" for="duration_days">Duration Days</label>
-                            <input class="form-control" id="duration_days" name="duration_days" type="number" min="1" value="{{ trek.duration_days if trek else 1 }}" required>
+                            <input class="form-control" id="duration_days" name="duration_days" type="number" min="1" value="{{ request.form.get('duration_days', trek.duration_days if trek else 1) }}" required>
                         </div>
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-3 mb-3">
                             <label class="form-label" for="available_slots">Available Slots</label>
-                            <input class="form-control" id="available_slots" name="available_slots" type="number" min="0" value="{{ trek.available_slots if trek else 0 }}" required>
+                            <input class="form-control" id="available_slots" name="available_slots" type="number" min="0" value="{{ request.form.get('available_slots', trek.available_slots if trek else 0) }}" required>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label" for="price">Price (₹)</label>
+                            <input class="form-control" id="price" name="price" type="number" min="0" value="{{ request.form.get('price', trek.price if trek else 0) }}" required>
                         </div>
                     </div>
                     <div class="row">
                         <div class="col-md-4 mb-3">
                             <label class="form-label" for="status">Status</label>
+                            {% set selected_status = request.form.get('status', trek.status if trek else 'Pending') %}
                             <select class="form-select" id="status" name="status">
                                 {% for status in ["Pending", "Approved", "Open", "Closed", "Ongoing", "Completed"] %}
-                                    <option value="{{ status }}" {% if trek and trek.status == status %}selected{% endif %}>{{ status }}</option>
+                                    <option value="{{ status }}" {% if selected_status == status %}selected{% endif %}>{{ status }}</option>
                                 {% endfor %}
                             </select>
                         </div>
                         <div class="col-md-4 mb-3">
                             <label class="form-label" for="start_date">Start Date</label>
-                            <input class="form-control" id="start_date" name="start_date" type="date" value="{{ trek.start_date if trek and trek.start_date else '' }}">
+                            <input class="form-control" id="start_date" name="start_date" type="date" value="{{ request.form.get('start_date', trek.start_date if trek and trek.start_date else '') }}">
                         </div>
                         <div class="col-md-4 mb-3">
                             <label class="form-label" for="end_date">End Date</label>
-                            <input class="form-control" id="end_date" name="end_date" type="date" value="{{ trek.end_date if trek and trek.end_date else '' }}">
+                            <input class="form-control" id="end_date" name="end_date" type="date" value="{{ request.form.get('end_date', trek.end_date if trek and trek.end_date else '') }}">
                         </div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="assigned_staff_id">Assigned Staff</label>
+                        {% set selected_staff = request.form.get('assigned_staff_id', (trek.assigned_staff_id|string) if trek and trek.assigned_staff_id else '') %}
                         <select class="form-select" id="assigned_staff_id" name="assigned_staff_id">
                             <option value="">Unassigned</option>
                             {% for staff in staff_members %}
-                                <option value="{{ staff.id }}" {% if trek and trek.assigned_staff_id == staff.id %}selected{% endif %}>{{ staff.name }}</option>
+                                <option value="{{ staff.id }}" {% if selected_staff == (staff.id|string) %}selected{% endif %}>{{ staff.name }}</option>
                             {% endfor %}
                         </select>
                     </div>

@@ -1,10 +1,11 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 
 from auth.routes import get_current_user, is_valid_phone, role_required
 from extensions import db
 from models import Booking, Trek
-from utils import update_booking_status
+from utils import parse_int, update_booking_status
 
 from . import user_bp
 
@@ -23,15 +24,23 @@ def user_dashboard():
 
     bookings = (
         Booking.query
+        .options(joinedload(Booking.trek))
         .filter_by(user_id=user.id)
         .order_by(Booking.booking_date.desc(), Booking.id.desc())
         .all()
     )
 
+    booked_trek_ids = {
+        booking.trek_id
+        for booking in bookings
+        if booking.status == "Booked"
+    }
+
     return render_template(
         "user/dashboard.html",
         open_treks=open_treks,
         bookings=bookings,
+        booked_trek_ids=booked_trek_ids,
     )
 
 
@@ -162,20 +171,73 @@ def book_trek(trek_id):
         return redirect(url_for("user.user_treks"))
 
     flash("Trek booked successfully.", "success")
+    if trek.price > 0:
+        return redirect(url_for("user.pay_booking", booking_id=booking.id))
     return redirect(url_for("user.user_history"))
+
+
+@user_bp.route("/user/bookings/<int:booking_id>/pay", methods=["GET", "POST"])
+@role_required("trekker")
+def pay_booking(booking_id):
+    booking = (
+        Booking.query
+        .options(joinedload(Booking.trek))
+        .filter_by(
+            id=booking_id,
+            user_id=get_current_user().id,
+        )
+        .first_or_404()
+    )
+
+    if booking.status != "Booked":
+        flash("Only active bookings can be paid.", "warning")
+        return redirect(url_for("user.user_history"))
+
+    if booking.trek.status in {"Completed", "Archived"}:
+        flash("Payments cannot be made for completed or archived treks.", "warning")
+        return redirect(url_for("user.user_history"))
+
+    if booking.payment_status == "Paid":
+        flash("This booking is already paid.", "info")
+        return redirect(url_for("user.user_history"))
+
+    if booking.payment_status == "Refunded":
+        flash("Refunded bookings cannot be paid.", "warning")
+        return redirect(url_for("user.user_history"))
+
+    if request.method == "POST":
+        action = request.form.get("action", "success").strip()
+        if action == "fail":
+            booking.payment_status = "Failed"
+            db.session.commit()
+            flash("Payment failed. You can retry from your trekking history.", "danger")
+            return redirect(url_for("user.user_history"))
+
+        booking.payment_status = "Paid"
+        db.session.commit()
+        flash("Payment completed successfully.", "success")
+        return redirect(url_for("user.user_history"))
+
+    return render_template("user/payment.html", booking=booking)
 
 
 @user_bp.route("/user/history")
 @role_required("trekker")
 def user_history():
-    bookings = (
+    page = max(1, parse_int(request.args.get("page"), fallback=1))
+    pagination = (
         Booking.query
+        .options(joinedload(Booking.trek))
         .filter_by(user_id=get_current_user().id)
         .order_by(Booking.booking_date.desc(), Booking.id.desc())
-        .all()
+        .paginate(page=page, per_page=20, error_out=False)
     )
 
-    return render_template("user/history.html", bookings=bookings)
+    return render_template(
+        "user/history.html",
+        bookings=pagination.items,
+        pagination=pagination,
+    )
 
 
 @user_bp.route(

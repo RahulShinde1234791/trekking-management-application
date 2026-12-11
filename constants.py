@@ -22,3 +22,10 @@ BOOKING_STATUSES = (
     "Cancelled",
     "Completed",
 )
+
+PAYMENT_STATUSES = (
+    "Pending",
+    "Paid",
+    "Failed",
+    "Refunded",
+)

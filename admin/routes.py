@@ -1,13 +1,20 @@
 from datetime import datetime
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.security import generate_password_hash
 
 from auth.routes import is_valid_email, is_valid_phone, role_required
-from constants import DIFFICULTIES, TREK_STATUSES
+from constants import DIFFICULTIES, PAYMENT_STATUSES, TREK_STATUSES
 from extensions import db
 from models import Booking, StaffProfile, Trek, User, TrekkerProfile
-from utils import complete_booked_participants, generate_staff_code, parse_int
+from utils import (
+    commit_user_with_unique_profile_code,
+    complete_booked_participants,
+    generate_staff_code,
+    parse_int,
+)
 
 from . import admin_bp
 
@@ -24,6 +31,7 @@ def admin_dashboard():
 
     recent_bookings = (
         Booking.query
+        .options(joinedload(Booking.user), joinedload(Booking.trek))
         .order_by(Booking.booking_date.desc(), Booking.id.desc())
         .limit(5)
         .all()
@@ -65,10 +73,11 @@ def build_trek_from_form(trek):
     try:
         duration_days = int(request.form.get("duration_days", "0"))
         available_slots = int(request.form.get("available_slots", "0"))
+        price = int(request.form.get("price", "0") or 0)
         start_date = parse_date(request.form.get("start_date"))
         end_date = parse_date(request.form.get("end_date"))
     except ValueError:
-        flash("Duration, slots, and dates must be valid.", "danger")
+        flash("Duration, slots, price, and dates must be valid.", "danger")
         return None
 
     name = request.form.get("name", "").strip()
@@ -81,7 +90,7 @@ def build_trek_from_form(trek):
 
     status = request.form.get("status", "Pending").strip()
 
-    if status not in TREK_STATUSES:
+    if status not in TREK_STATUSES or status == "Archived":
         flash("Invalid trek status.", "danger")
         return None
 
@@ -114,8 +123,15 @@ def build_trek_from_form(trek):
         flash("Trek name, location, and difficulty are required.", "danger")
         return None
 
-    if duration_days <= 0 or available_slots < 0:
-        flash("Duration must be positive and slots cannot be negative.", "danger")
+    if len(name) > 120 or len(location) > 120:
+        flash("Trek name and location must be 120 characters or fewer.", "danger")
+        return None
+
+    if duration_days <= 0 or available_slots < 0 or price < 0:
+        flash(
+            "Duration must be positive, and slots and price cannot be negative.",
+            "danger",
+        )
         return None
 
     if start_date and end_date and end_date < start_date:
@@ -127,6 +143,7 @@ def build_trek_from_form(trek):
     trek.difficulty = difficulty
     trek.duration_days = duration_days
     trek.available_slots = available_slots
+    trek.price = price
     trek.status = status
     trek.start_date = start_date
     trek.end_date = end_date
@@ -139,8 +156,9 @@ def build_trek_from_form(trek):
 @role_required("admin")
 def admin_treks():
     query = request.args.get("q", "").strip()
+    page = max(1, parse_int(request.args.get("page"), fallback=1))
 
-    treks_query = Trek.query
+    treks_query = Trek.query.options(joinedload(Trek.assigned_staff))
 
     if query:
         treks_query = treks_query.filter(
@@ -151,17 +169,18 @@ def admin_treks():
             )
         )
 
-    treks = (
+    pagination = (
         treks_query
         .order_by(Trek.start_date.asc().nullslast(), Trek.name.asc())
-        .all()
+        .paginate(page=page, per_page=20, error_out=False)
     )
 
     staff_members = get_approved_staff()
 
     return render_template(
         "admin/treks.html",
-        treks=treks,
+        treks=pagination.items,
+        pagination=pagination,
         staff_members=staff_members,
         query=query,
     )
@@ -234,6 +253,17 @@ def edit_trek(trek_id):
 def delete_trek(trek_id):
     trek = Trek.query.filter_by(id=trek_id).first_or_404()
 
+    active_booking = Booking.query.filter_by(
+        trek_id=trek.id,
+        status="Booked",
+    ).first()
+    if active_booking:
+        flash(
+            "Cannot archive a trek with active bookings. Cancel or complete them first.",
+            "warning",
+        )
+        return redirect(url_for("admin.admin_treks"))
+
     trek.status = "Archived"
     trek.assigned_staff_id = None
 
@@ -302,9 +332,14 @@ def assign_staff(trek_id):
 @role_required("admin")
 def admin_staff():
     query = request.args.get("q", "").strip()
+    page = max(1, parse_int(request.args.get("page"), fallback=1))
 
     staff_query = (
         User.query
+        .options(
+            joinedload(User.staff_profile),
+            selectinload(User.assigned_treks),
+        )
         .join(StaffProfile)
         .filter(User.role == "staff")
     )
@@ -319,11 +354,16 @@ def admin_staff():
             )
         )
 
-    staff_members = staff_query.order_by(User.created_at.desc()).all()
+    pagination = (
+        staff_query
+        .order_by(User.created_at.desc())
+        .paginate(page=page, per_page=20, error_out=False)
+    )
 
     return render_template(
         "admin/staff.html",
-        staff_members=staff_members,
+        staff_members=pagination.items,
+        pagination=pagination,
         query=query,
     )
 
@@ -347,8 +387,12 @@ def create_staff():
             flash("Name is too long.", "danger")
             return render_template("admin/staff_form.html")
 
-        if not is_valid_email(email):
+        if len(email) > 120 or not is_valid_email(email):
             flash("Please enter a valid email address.", "danger")
+            return render_template("admin/staff_form.html")
+
+        if len(contact_details) > 150:
+            flash("Contact details must be 150 characters or fewer.", "danger")
             return render_template("admin/staff_form.html")
 
         if len(password) < 8:
@@ -378,16 +422,25 @@ def create_staff():
             status="active",
         )
 
-        staff.staff_profile = StaffProfile(
-            staff_code=generate_staff_code(),
+        profile = StaffProfile(
             contact_details=contact_details,
             experience_years=experience_value,
             approval_status="approved",
             bio=bio,
         )
+        staff.staff_profile = profile
 
-        db.session.add(staff)
-        db.session.commit()
+        try:
+            commit_user_with_unique_profile_code(
+                staff,
+                profile,
+                "staff_code",
+                generate_staff_code,
+                "STF",
+            )
+        except IntegrityError:
+            flash("An account with this email already exists.", "danger")
+            return render_template("admin/staff_form.html")
 
         flash("Staff member added and approved.", "success")
         return redirect(url_for("admin.admin_staff"))
@@ -494,9 +547,14 @@ def deactivate_staff(user_id):
 @role_required("admin")
 def admin_users():
     query = request.args.get("q", "").strip()
+    page = max(1, parse_int(request.args.get("page"), fallback=1))
 
     users_query = (
         User.query
+        .options(
+            joinedload(User.trekker_profile),
+            selectinload(User.bookings),
+        )
         .join(TrekkerProfile)
         .filter(User.role == "trekker")
     )
@@ -511,11 +569,16 @@ def admin_users():
             )
         )
 
-    users = users_query.order_by(User.created_at.desc()).all()
+    pagination = (
+        users_query
+        .order_by(User.created_at.desc())
+        .paginate(page=page, per_page=20, error_out=False)
+    )
 
     return render_template(
         "admin/users.html",
-        users=users,
+        users=pagination.items,
+        pagination=pagination,
         query=query,
     )
 
@@ -604,8 +667,12 @@ def edit_staff(user_id):
             flash("Name is too long.", "danger")
             return render_template("admin/staff_form.html", staff=staff, edit_mode=True)
 
-        if not is_valid_email(email):
+        if len(email) > 120 or not is_valid_email(email):
             flash("Please enter a valid email address.", "danger")
+            return render_template("admin/staff_form.html", staff=staff, edit_mode=True)
+
+        if len(contact_details) > 150:
+            flash("Contact details must be 150 characters or fewer.", "danger")
             return render_template("admin/staff_form.html", staff=staff, edit_mode=True)
 
         if not is_valid_phone(phone):
@@ -649,9 +716,11 @@ def edit_staff(user_id):
 @role_required("admin")
 def admin_bookings():
     query = request.args.get("q", "").strip()
+    page = max(1, parse_int(request.args.get("page"), fallback=1))
 
     bookings_query = (
         Booking.query
+        .options(joinedload(Booking.user), joinedload(Booking.trek))
         .join(User, Booking.user_id == User.id)
         .join(Trek, Booking.trek_id == Trek.id)
     )
@@ -665,14 +734,36 @@ def admin_bookings():
             )
         )
 
-    bookings = (
+    pagination = (
         bookings_query
         .order_by(Booking.booking_date.desc(), Booking.id.desc())
-        .all()
+        .paginate(page=page, per_page=20, error_out=False)
     )
 
     return render_template(
         "admin/bookings.html",
-        bookings=bookings,
+        bookings=pagination.items,
+        pagination=pagination,
         query=query,
     )
+
+
+@admin_bp.route("/admin/bookings/<int:booking_id>/payment", methods=["POST"])
+@role_required("admin")
+def update_booking_payment(booking_id):
+    booking = Booking.query.filter_by(id=booking_id).first_or_404()
+    payment_status = request.form.get("payment_status", "").strip()
+
+    if payment_status not in PAYMENT_STATUSES:
+        flash("Invalid payment status.", "danger")
+        return redirect(url_for("admin.admin_bookings"))
+
+    if booking.status == "Cancelled" and payment_status == "Paid":
+        flash("Cancelled bookings cannot be marked as Paid.", "danger")
+        return redirect(url_for("admin.admin_bookings"))
+
+    booking.payment_status = payment_status
+    db.session.commit()
+
+    flash("Payment status updated.", "success")
+    return redirect(url_for("admin.admin_bookings"))

@@ -28,113 +28,13 @@
 }
 
 
-/* Global page styling */
-body {
-    background-color: #ded9c9;
-    color: var(--text-dark);
-}
-
-
-/* Navbar */
-/* Trekking header */
-.site-header {
-    position: relative;
-    padding: 12px 0;
-    overflow: visible;
-
-    background-image: url("../images/mountain_scenery.webp");
-    background-size: cover;
-    background-position: center 25%;
-}
-
-
-/* Soften the mountain scenery */
-.site-header::before {
-    content: "";
-    position: absolute;
-    inset: -20px;
-
-    background-image: url("../images/mountain_scenery.webp");
-    background-size: cover;
-    background-position: center 25%;
-
-    filter: blur(1px);
-    transform: scale(1.05);
-
-    z-index: 0;
-}
-
-/* Glass navigation panel */
-.site-header .navbar {
-    position: relative;
-    z-index: 2;
-
-    width: calc(100% - 48px);
-    min-height: 100px;
-    margin: 0 auto;
-
-    padding: 1.25rem 2rem;
-
-    background: rgba(82, 64, 35, 0.22) !important;
-
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
-
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 20px;
-
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-}
-
-.navbar-brand {
-    font-weight: 700;
-}
-
-.navbar .nav-link {
-    color: rgba(255, 255, 255, 0.85);
-}
-
-.navbar .nav-link:hover {
-    color: #ffffff;
-}
-
-
-/* Cards */
-.card {
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(22, 58, 45, 0.08);
-}
-
-
-/* Buttons */
-.btn-primary {
-    background-color: var(--forest-700);
-    border-color: var(--forest-700);
-}
-
-.btn-primary:hover {
-    background-color: var(--forest-800);
-    border-color: var(--forest-800);
-}
-
-
-/* Links */
+/* Links & navbar toggles */
 a {
     color: var(--forest-700);
 }
 
 a:hover {
     color: var(--forest-900);
-}
-
-/* Navbar refinement */
-.navbar {
-    box-shadow: 0 2px 10px rgba(22, 58, 45, 0.15);
-}
-
-.navbar-brand {
-    letter-spacing: 0.2px;
 }
 
 .navbar-toggler {
@@ -145,117 +45,29 @@ a:hover {
     box-shadow: 0 0 0 0.15rem rgba(255, 255, 255, 0.15);
 }
 
-
-/* Account dropdown */
-.navbar .dropdown-menu {
-    border: 1px solid var(--stone-200);
-    border-radius: 10px;
-    box-shadow: 0 6px 18px rgba(22, 58, 45, 0.12);
-    padding: 0.4rem;
-}
-
-.navbar .dropdown-item {
-    border-radius: 7px;
-}
-
 .navbar .dropdown-item:hover {
     background-color: var(--stone-100);
     color: var(--forest-800);
 }
 
-/* Forest card styling */
 .card {
-    background: #faf8f0;
-    border: 1px solid #d1ccbc;
-    border-radius: 14px;
-
-    box-shadow: 0 6px 18px rgba(46, 27, 12, 0.08);
-
     overflow: hidden;
 }
 
 .card-header {
     position: relative;
-
-    background: var(--stone-50);
-    color: var(--forest-900);
-
-    border-bottom: 1px solid var(--stone-200);
-
     font-weight: 600;
-    font-size: 1.05rem;
-
-    padding: 1rem 1.25rem;
 }
 
 .card-header::before {
     content: "";
-
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
-
     width: 4px;
-
     background: var(--forest-700);
     border-radius: 14px 0 0 14px;
-}
-
-.card-body {
-    padding: 1.5rem;
-}
-
-.table thead th {
-    background-color: #b7cbbd;
-    color: var(--text-dark);
-
-    border-bottom: 1px solid #a8bcae;
-
-    font-weight: 600;
-}
-
-.table tbody td {
-    background-color: var(--surface);
-    border-color: var(--border);
-    color: var(--text-dark);
-    padding: 0.85rem 0.75rem;
-}
-
-/* Forest action buttons */
-.btn-primary {
-    background-color: var(--forest-olive);
-    border-color: var(--forest-olive);
-    color: #ffffff;
-}
-
-.btn-primary:hover {
-    background-color: var(--pine-dark);
-    border-color: var(--pine-dark);
-    color: #ffffff;
-}
-
-/* Secondary action buttons */
-.btn-outline-secondary {
-    color: var(--forest-olive);
-    border-color: var(--forest-olive);
-}
-
-.btn-outline-secondary:hover {
-    background-color: var(--forest-olive);
-    border-color: var(--forest-olive);
-    color: #ffffff;
-}
-
-.btn-outline-primary {
-    color: var(--forest-olive);
-    border-color: var(--forest-olive);
-}
-
-.btn-outline-primary:hover {
-    background-color: var(--forest-olive);
-    border-color: var(--forest-olive);
-    color: #ffffff;
 }
 
 /* Difficulty badges */

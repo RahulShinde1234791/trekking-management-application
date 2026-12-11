@@ -25,7 +25,7 @@
                                 class="form-control"
                                 id="name"
                                 name="name"
-                                value="{{ staff.name if edit_mode else request.form.get('name', '') }}"
+                                value="{{ request.form.get('name', staff.name if edit_mode else '') }}"
                                 required
                             >
                         </div>
@@ -36,7 +36,7 @@
                                 id="email"
                                 name="email"
                                 type="email"
-                                value="{{ staff.email if edit_mode else request.form.get('email', '') }}"
+                                value="{{ request.form.get('email', staff.email if edit_mode else '') }}"
                                 required
                             >
                         </div>
@@ -48,7 +48,7 @@
                                 class="form-control"
                                 id="phone"
                                 name="phone"
-                                value="{{ staff.phone if edit_mode else request.form.get('phone', '') }}"
+                                value="{{ request.form.get('phone', (staff.phone or '') if edit_mode else '') }}"
                             >
                         </div>
                         <div class="col-md-6 mb-3">
@@ -59,7 +59,7 @@
                                 name="experience_years"
                                 type="number"
                                 min="0"
-                                value="{{ staff.staff_profile.experience_years if edit_mode else request.form.get('experience_years', '0') }}"
+                                value="{{ request.form.get('experience_years', staff.staff_profile.experience_years if edit_mode else 0) }}"
                             >
                         </div>
                     </div>
@@ -69,7 +69,7 @@
                             class="form-control"
                             id="contact_details"
                             name="contact_details"
-                            value="{{ staff.staff_profile.contact_details if edit_mode else request.form.get('contact_details', '') }}"
+                            value="{{ request.form.get('contact_details', (staff.staff_profile.contact_details or '') if edit_mode else '') }}"
                         >
                     </div>
                     <div class="mb-3">
@@ -79,7 +79,7 @@
                             id="bio"
                             name="bio"
                             rows="3"
-                        >{{ staff.staff_profile.bio if edit_mode else request.form.get('bio', '') }}</textarea>
+                        >{{ request.form.get('bio', (staff.staff_profile.bio or '') if edit_mode else '') }}</textarea>
                     </div>
                     {% if not edit_mode %}
                         <div class="mb-3">
@@ -89,6 +89,7 @@
                                 id="password"
                                 name="password"
                                 type="password"
+                                minlength="8"
                                 required
                             >
                         </div>

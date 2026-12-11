@@ -31,7 +31,7 @@
             </div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0 align-middle">
-                    <thead><tr><th>Trek</th><th>Location</th><th>Difficulty</th><th>Slots</th><th></th></tr></thead>
+                    <thead><tr><th>Trek</th><th>Location</th><th>Difficulty</th><th>Price</th><th>Slots</th><th></th></tr></thead>
                     <tbody>
                     {% for trek in open_treks %}
                         <tr>
@@ -42,16 +42,21 @@
                                     {{ trek.difficulty }}
                                 </span>
                             </td>
+                            <td>{{ "₹" ~ trek.price if trek.price > 0 else "Free" }}</td>
                             <td>{{ trek.available_slots }}</td>
                             <td>
-                                <form method="post" action="{{ url_for('user.book_trek', trek_id=trek.id) }}">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button class="btn btn-sm btn-primary" {% if trek.available_slots <= 0 %}disabled{% endif %}>Book</button>
-                                </form>
+                                {% if trek.id in booked_trek_ids %}
+                                    <span class="badge text-bg-secondary">Already booked</span>
+                                {% else %}
+                                    <form method="post" action="{{ url_for('user.book_trek', trek_id=trek.id) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button class="btn btn-sm btn-primary" {% if trek.available_slots <= 0 %}disabled{% endif %}>Book</button>
+                                    </form>
+                                {% endif %}
                             </td>
                         </tr>
                     {% else %}
-                        <tr><td colspan="5" class="text-muted">No open treks are available right now.</td></tr>
+                        <tr><td colspan="6" class="text-muted">No open treks are available right now.</td></tr>
                     {% endfor %}
                     </tbody>
                 </table>

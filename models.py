@@ -194,6 +194,12 @@ class Trek(db.Model):
         default=0,
     )
 
+    price = db.Column(
+        db.Integer,
+        nullable=False,
+        default=0,
+    )
+
     status = db.Column(
         db.String(20),
         nullable=False,
@@ -230,6 +236,10 @@ class Trek(db.Model):
         CheckConstraint(
             "available_slots >= 0",
             name="ck_treks_slots_nonnegative",
+        ),
+        CheckConstraint(
+            "price >= 0",
+            name="ck_treks_price_nonnegative",
         ),
         CheckConstraint(
             "difficulty IN ('Easy', 'Moderate', 'Hard')",

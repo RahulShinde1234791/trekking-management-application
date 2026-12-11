@@ -3,6 +3,7 @@ import os
 from dotenv import load_dotenv
 from flask import Flask, redirect, render_template
 from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import inspect, text
 
 from auth.routes import auth_bp, get_current_user, redirect_to_dashboard
 from admin import admin_bp
@@ -49,6 +50,8 @@ def create_app(test_config=None):
 
     csrf.init_app(app)
     db.init_app(app)
+    with app.app_context():
+        _ensure_sqlite_columns()
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(staff_bp)
@@ -79,6 +82,21 @@ def create_app(test_config=None):
         return render_template("errors/500.html"), 500
 
     return app
+
+
+def _ensure_sqlite_columns():
+    """Backfill newly added columns on existing local SQLite databases."""
+    if db.engine.dialect.name != "sqlite":
+        return
+    inspector = inspect(db.engine)
+    if inspector.has_table("treks"):
+        columns = {col["name"] for col in inspector.get_columns("treks")}
+        if "price" not in columns:
+            db.session.execute(
+                text("ALTER TABLE treks ADD COLUMN price INTEGER NOT NULL DEFAULT 0")
+            )
+            db.session.commit()
+
 
 app = create_app()
 

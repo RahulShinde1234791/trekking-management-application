@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Complete Payment - Trekking Management{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card form-card">
+            <div class="card-header">
+                <h1>Complete booking payment</h1>
+                <p>Demo checkout for your trek reservation.</p>
+            </div>
+            <div class="card-body">
+                <h2 class="form-section-label">Booking summary</h2>
+                <dl class="row mb-3">
+                    <dt class="col-sm-4">Trek</dt>
+                    <dd class="col-sm-8">{{ booking.trek.name }}</dd>
+
+                    <dt class="col-sm-4">Location</dt>
+                    <dd class="col-sm-8">{{ booking.trek.location }}</dd>
+
+                    <dt class="col-sm-4">Duration</dt>
+                    <dd class="col-sm-8">{{ booking.trek.duration_days }} days</dd>
+
+                    <dt class="col-sm-4">Amount</dt>
+                    <dd class="col-sm-8 fw-bold">
+                        {{ "₹" ~ booking.trek.price if booking.trek.price > 0 else "Free" }}
+                    </dd>
+
+                    <dt class="col-sm-4">Current Status</dt>
+                    <dd class="col-sm-8">
+                        <span class="badge badge-payment-{{ booking.payment_status|lower }}">
+                            {{ booking.payment_status }}
+                        </span>
+                    </dd>
+                </dl>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <form method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="success">
+                        <button class="btn btn-primary" type="submit">Pay Now</button>
+                    </form>
+
+                    <form method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="fail">
+                        <button class="btn btn-outline-secondary" type="submit">Simulate Failure</button>
+                    </form>
+
+                    <a class="btn btn-outline-secondary" href="{{ url_for('user.user_history') }}">Pay Later</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

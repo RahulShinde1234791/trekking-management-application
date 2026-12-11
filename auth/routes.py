@@ -14,11 +14,16 @@ from flask import (
     url_for,
 )
 
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db
 from models import StaffProfile, User, TrekkerProfile
-from utils import generate_trekker_code, generate_staff_code
+from utils import (
+    commit_user_with_unique_profile_code,
+    generate_staff_code,
+    generate_trekker_code,
+)
 
 
 auth_bp = Blueprint("auth", __name__)
@@ -176,7 +181,7 @@ def register_user():
             flash("Name is too long.", "danger")
             return render_template("auth/register_user.html")
 
-        if not is_valid_email(email):
+        if len(email) > 120 or not is_valid_email(email):
             flash("Please enter a valid email address.", "danger")
             return render_template("auth/register_user.html")
 
@@ -200,12 +205,20 @@ def register_user():
             role="trekker",
             status="active",
         )
-        user.trekker_profile = TrekkerProfile(
-            trekker_code=generate_trekker_code()
-        )
+        profile = TrekkerProfile()
+        user.trekker_profile = profile
 
-        db.session.add(user)
-        db.session.commit()
+        try:
+            commit_user_with_unique_profile_code(
+                user,
+                profile,
+                "trekker_code",
+                generate_trekker_code,
+                "TRK",
+            )
+        except IntegrityError:
+            flash("An account with this email already exists.", "danger")
+            return render_template("auth/register_user.html")
 
         flash("Registration successful. Please log in.", "success")
         return redirect(url_for("auth.login"))
@@ -231,8 +244,12 @@ def register_staff():
             flash("Name is too long.", "danger")
             return render_template("auth/register_staff.html")
 
-        if not is_valid_email(email):
+        if len(email) > 120 or not is_valid_email(email):
             flash("Please enter a valid email address.", "danger")
+            return render_template("auth/register_staff.html")
+
+        if len(contact_details) > 150:
+            flash("Contact details must be 150 characters or fewer.", "danger")
             return render_template("auth/register_staff.html")
 
         if len(password) < 8:
@@ -261,15 +278,25 @@ def register_staff():
             role="staff",
             status="pending",
         )
-        staff.staff_profile = StaffProfile(
-            staff_code=generate_staff_code(),
+        profile = StaffProfile(
             contact_details=contact_details,
             experience_years=experience_value,
             approval_status="pending",
             bio=bio,
         )
-        db.session.add(staff)
-        db.session.commit()
+        staff.staff_profile = profile
+
+        try:
+            commit_user_with_unique_profile_code(
+                staff,
+                profile,
+                "staff_code",
+                generate_staff_code,
+                "STF",
+            )
+        except IntegrityError:
+            flash("An account with this email already exists.", "danger")
+            return render_template("auth/register_staff.html")
 
         flash("Staff registration submitted. Admin approval is required before login.", "info")
         return redirect(url_for("auth.login"))
