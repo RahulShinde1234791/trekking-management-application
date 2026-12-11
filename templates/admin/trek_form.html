@@ -5,13 +5,15 @@
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-lg-8">
-        <div class="card">
+        <div class="card form-card">
             <div class="card-header">
-                <h1 class="h5 mb-0">{% if trek %}Edit{% else %}Create{% endif %} Trek</h1>
+                <h1>{% if trek %}Edit{% else %}Create{% endif %} trek</h1>
+                <p>Set the route, schedule, capacity, and guide assignment.</p>
             </div>
             <div class="card-body">
                 <form method="post">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <h2 class="form-section-label">Trek information</h2>
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label" for="name">Trek Name</label>
@@ -22,6 +24,7 @@
                             <input class="form-control" id="location" name="location" value="{{ trek.location if trek else '' }}" required>
                         </div>
                     </div>
+                    <h2 class="form-section-label">Schedule and availability</h2>
                     <div class="row">
                         <div class="col-md-4 mb-3">
                             <label class="form-label" for="difficulty">Difficulty</label>

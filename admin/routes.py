@@ -1,13 +1,13 @@
 from datetime import datetime
 
-from flask import Blueprint, app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
 from auth.routes import is_valid_email, is_valid_phone, role_required
 from constants import DIFFICULTIES, TREK_STATUSES
 from extensions import db
 from models import Booking, StaffProfile, Trek, User, TrekkerProfile
-from utils import parse_int, generate_staff_code
+from utils import complete_booked_participants, generate_staff_code, parse_int
 
 from . import admin_bp
 
@@ -24,7 +24,7 @@ def admin_dashboard():
 
     recent_bookings = (
         Booking.query
-        .order_by(Booking.booking_date.desc())
+        .order_by(Booking.booking_date.desc(), Booking.id.desc())
         .limit(5)
         .all()
     )
@@ -216,6 +216,9 @@ def edit_trek(trek_id):
                 staff_members=staff_members,
             )
 
+        if updated_trek.status == "Completed":
+            complete_booked_participants(updated_trek)
+
         db.session.commit()
         flash("Trek updated successfully.", "success")
         return redirect(url_for("admin.admin_treks"))
@@ -333,6 +336,7 @@ def create_staff():
         phone = request.form.get("phone", "").strip()
         contact_details = request.form.get("contact_details", "").strip()
         experience_years = request.form.get("experience_years", "0").strip()
+        bio = request.form.get("bio", "").strip()
         password = request.form.get("password", "")
 
         if not name or not email or not password:
@@ -379,6 +383,7 @@ def create_staff():
             contact_details=contact_details,
             experience_years=experience_value,
             approval_status="approved",
+            bio=bio,
         )
 
         db.session.add(staff)
@@ -430,6 +435,9 @@ def blacklist_staff(user_id):
 
     if staff.staff_profile:
         staff.staff_profile.approval_status = "rejected"
+
+    for trek in staff.assigned_treks:
+        trek.assigned_staff_id = None
 
     db.session.commit()
 
@@ -659,7 +667,7 @@ def admin_bookings():
 
     bookings = (
         bookings_query
-        .order_by(Booking.booking_date.desc())
+        .order_by(Booking.booking_date.desc(), Booking.id.desc())
         .all()
     )
 

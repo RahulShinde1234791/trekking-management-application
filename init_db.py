@@ -16,7 +16,13 @@ if not ADMIN_EMAIL or not ADMIN_PASSWORD:
         "(see .env.example)."
     )
 
-if ADMIN_PASSWORD in {"admin123", "password", "password123", "change-me"}:
+if ADMIN_PASSWORD in {
+    "admin123",
+    "password",
+    "password123",
+    "change-me",
+    "replace-with-a-strong-password",
+}:
     raise RuntimeError(
         "ADMIN_PASSWORD must be changed to a strong environment-specific value."
     )

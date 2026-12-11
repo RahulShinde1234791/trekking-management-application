@@ -5,7 +5,7 @@ import pytest
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
 
 from app import create_app
-from models import User, Trek, Booking
+from models import StaffProfile, Trek, User, Booking
 from werkzeug.security import generate_password_hash
 from extensions import db
 from utils import update_booking_status
@@ -773,3 +773,339 @@ def test_admin_cannot_create_staff_with_invalid_email_or_short_password(client, 
         assert User.query.filter_by(
             email="short-password@example.com",
         ).first() is None
+
+
+def test_create_app_rejects_missing_or_example_secret_key(monkeypatch):
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    with pytest.raises(RuntimeError):
+        create_app()
+
+    monkeypatch.setenv("SECRET_KEY", "replace-with-a-long-random-secret")
+    with pytest.raises(RuntimeError):
+        create_app()
+
+
+def test_trekker_cannot_cancel_ongoing_or_completed_booking_via_route(client, app):
+    with app.app_context():
+        trekker = User(
+            name="Cancel Guard Trekker",
+            email="cancel-guard@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        ongoing_trek = Trek(
+            name="Ongoing Trek",
+            location="Himalayas",
+            difficulty="Moderate",
+            duration_days=4,
+            available_slots=3,
+            status="Ongoing",
+        )
+        db.session.add_all([trekker, ongoing_trek])
+        db.session.flush()
+
+        booking = Booking(
+            user_id=trekker.id,
+            trek_id=ongoing_trek.id,
+            status="Booked",
+            payment_status="Paid",
+        )
+        db.session.add(booking)
+        db.session.commit()
+        trekker_id = trekker.id
+        trek_id = ongoing_trek.id
+        booking_id = booking.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = trekker_id
+
+    response = client.post(
+        f"/user/bookings/{booking_id}/cancel",
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+
+    with app.app_context():
+        booking = db.session.get(Booking, booking_id)
+        trek = db.session.get(Trek, trek_id)
+        assert booking.status == "Booked"
+        assert trek.available_slots == 3
+
+
+def test_admin_create_staff_saves_bio(client, app):
+    with app.app_context():
+        admin = User(
+            name="Bio Admin",
+            email="bio-admin@example.com",
+            password_hash=generate_password_hash("adminpassword"),
+            role="admin",
+            status="active",
+        )
+        db.session.add(admin)
+        db.session.commit()
+        admin_id = admin.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = admin_id
+
+    response = client.post(
+        "/admin/staff/create",
+        data={
+            "name": "Guide With Bio",
+            "email": "guide-bio@example.com",
+            "phone": "9876543210",
+            "contact_details": "Radio Ch 4",
+            "experience_years": "5",
+            "bio": "Certified high-altitude mountain guide.",
+            "password": "validpassword",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+
+    with app.app_context():
+        staff = User.query.filter_by(email="guide-bio@example.com").first()
+        assert staff is not None
+        assert staff.staff_profile is not None
+        assert staff.staff_profile.bio == "Certified high-altitude mountain guide."
+
+
+def test_admin_completing_trek_completes_booked_participants(client, app):
+    with app.app_context():
+        admin = User(
+            name="Complete Admin",
+            email="complete-admin@example.com",
+            password_hash=generate_password_hash("adminpassword"),
+            role="admin",
+            status="active",
+        )
+        trekker1 = User(
+            name="Booked Trekker",
+            email="booked-trekker@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        trekker2 = User(
+            name="Cancelled Trekker",
+            email="cancelled-trekker@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        trek = Trek(
+            name="Summit Trek",
+            location="Ladakh",
+            difficulty="Hard",
+            duration_days=6,
+            available_slots=2,
+            status="Ongoing",
+        )
+        db.session.add_all([admin, trekker1, trekker2, trek])
+        db.session.flush()
+
+        b1 = Booking(user_id=trekker1.id, trek_id=trek.id, status="Booked")
+        b2 = Booking(user_id=trekker2.id, trek_id=trek.id, status="Cancelled")
+        db.session.add_all([b1, b2])
+        db.session.commit()
+
+        admin_id = admin.id
+        trek_id = trek.id
+        b1_id = b1.id
+        b2_id = b2.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = admin_id
+
+    response = client.post(
+        f"/admin/treks/{trek_id}/edit",
+        data={
+            "name": "Summit Trek",
+            "location": "Ladakh",
+            "difficulty": "Hard",
+            "duration_days": "6",
+            "available_slots": "2",
+            "status": "Completed",
+            "start_date": "",
+            "end_date": "",
+            "assigned_staff_id": "",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+
+    with app.app_context():
+        assert db.session.get(Booking, b1_id).status == "Completed"
+        assert db.session.get(Booking, b2_id).status == "Cancelled"
+
+
+def test_admin_blacklist_staff_unassigns_treks(client, app):
+    with app.app_context():
+        admin = User(
+            name="Blacklist Admin",
+            email="blacklist-admin@example.com",
+            password_hash=generate_password_hash("adminpassword"),
+            role="admin",
+            status="active",
+        )
+        staff = User(
+            name="Assigned Staff",
+            email="assigned-staff@example.com",
+            password_hash=generate_password_hash("staffpassword"),
+            role="staff",
+            status="active",
+        )
+        staff.staff_profile = StaffProfile(
+            staff_code="STF-9001",
+            approval_status="approved",
+        )
+        db.session.add_all([admin, staff])
+        db.session.flush()
+
+        trek = Trek(
+            name="Assigned Trek",
+            location="Sikkim",
+            difficulty="Easy",
+            duration_days=3,
+            available_slots=5,
+            status="Open",
+            assigned_staff_id=staff.id,
+        )
+        db.session.add(trek)
+        db.session.commit()
+        admin_id = admin.id
+        staff_id = staff.id
+        trek_id = trek.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = admin_id
+
+    response = client.post(
+        f"/admin/staff/{staff_id}/blacklist",
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+
+    with app.app_context():
+        assert db.session.get(User, staff_id).status == "blacklisted"
+        assert db.session.get(Trek, trek_id).assigned_staff_id is None
+
+
+def test_staff_profile_invalid_experience_does_not_mutate_db(client, app):
+    with app.app_context():
+        staff = User(
+            name="Original Guide",
+            email="profile-guide@example.com",
+            password_hash=generate_password_hash("staffpassword"),
+            role="staff",
+            status="active",
+        )
+        staff.staff_profile = StaffProfile(
+            staff_code="STF-9002",
+            approval_status="approved",
+            experience_years=3,
+            bio="Original bio",
+        )
+        db.session.add(staff)
+        db.session.commit()
+        staff_id = staff.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = staff_id
+
+    response = client.post(
+        "/staff/profile",
+        data={
+            "name": "Changed Name",
+            "phone": "9876543210",
+            "experience_years": "not-a-number",
+            "contact_details": "New contact",
+            "bio": "Changed bio",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 200
+
+    with app.app_context():
+        staff = db.session.get(User, staff_id)
+        assert staff.name == "Original Guide"
+        assert staff.staff_profile.experience_years == 3
+        assert staff.staff_profile.bio == "Original bio"
+
+
+def test_pending_trekker_cannot_login(client, app):
+    with app.app_context():
+        user = User(
+            name="Pending Trekker",
+            email="pending-trekker@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="pending",
+        )
+        db.session.add(user)
+        db.session.commit()
+
+    response = client.post(
+        "/login",
+        data={
+            "email": "pending-trekker@example.com",
+            "password": "password123",
+        },
+    )
+    assert response.status_code == 200
+    with client.session_transaction() as session:
+        assert "user_id" not in session
+
+
+def test_staff_cannot_access_unassigned_trek(client, app):
+    with app.app_context():
+        staff1 = User(
+            name="Staff One",
+            email="staff1@example.com",
+            password_hash=generate_password_hash("staffpassword"),
+            role="staff",
+            status="active",
+        )
+        staff1.staff_profile = StaffProfile(
+            staff_code="STF-9003",
+            approval_status="approved",
+        )
+        staff2 = User(
+            name="Staff Two",
+            email="staff2@example.com",
+            password_hash=generate_password_hash("staffpassword"),
+            role="staff",
+            status="active",
+        )
+        staff2.staff_profile = StaffProfile(
+            staff_code="STF-9004",
+            approval_status="approved",
+        )
+        db.session.add_all([staff1, staff2])
+        db.session.flush()
+
+        trek = Trek(
+            name="Private Trek",
+            location="Manali",
+            difficulty="Easy",
+            duration_days=2,
+            available_slots=4,
+            status="Open",
+            assigned_staff_id=staff2.id,
+        )
+        db.session.add(trek)
+        db.session.commit()
+        staff1_id = staff1.id
+        trek_id = trek.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = staff1_id
+
+    get_res = client.get(f"/staff/treks/{trek_id}")
+    post_res = client.post(
+        f"/staff/treks/{trek_id}/update",
+        data={"available_slots": "10", "status": "Closed"},
+    )
+    assert get_res.status_code == 404
+    assert post_res.status_code == 404

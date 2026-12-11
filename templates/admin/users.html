@@ -4,22 +4,18 @@
 {% block title %}Manage Users - Trekking Management{% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-3">Manage Users</h1>
+<div class="page-header">
+    <div>
+        <span class="page-eyebrow">Administration</span>
+        <h1>Trekkers</h1>
+        <p class="page-description">Manage trekker accounts and account status.</p>
+    </div>
+</div>
 
-<form class="row g-2 mb-3" method="get">
-    <div class="col-md-10">
-        <input
-            class="form-control"
-            name="q"
-            value="{{ query }}"
-            placeholder="Search users by name, email, or ID"
-        >
-    </div>
-    <div class="col-md-2">
-        <button class="btn btn-outline-primary w-100">
-            Search
-        </button>
-    </div>
+<form class="list-toolbar" method="get" role="search">
+    <label class="visually-hidden" for="user-search">Search trekkers</label>
+    <input class="form-control" id="user-search" type="search" name="q" value="{{ query }}" placeholder="Search by name, email, code, or ID">
+    <button class="btn btn-outline-primary" type="submit">Search</button>
 </form>
 
 <div class="card">
@@ -133,11 +129,7 @@
                 </tr>
 
                 {% else %}
-                <tr>
-                    <td colspan="7" class="text-muted">
-                        No users found.
-                    </td>
-                </tr>
+                <tr><td colspan="7"><div class="empty-state"><strong>No trekkers found</strong><span>Try another search term.</span></div></td></tr>
                 {% endfor %}
             </tbody>
         </table>

@@ -4,29 +4,21 @@
 {% block title %}Manage Staff - Trekking Management{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">Manage Trek Staff</h1>
-
+<div class="page-header">
+    <div>
+        <span class="page-eyebrow">Administration</span>
+        <h1>Staff</h1>
+        <p class="page-description">Review approvals and manage trek team access.</p>
+    </div>
     <a class="btn btn-primary" href="{{ url_for('admin.create_staff') }}">
         Add Staff
     </a>
 </div>
 
-<form class="row g-2 mb-3" method="get">
-    <div class="col-md-10">
-        <input
-            class="form-control"
-            name="q"
-            value="{{ query }}"
-            placeholder="Search staff by name, email, or ID"
-        >
-    </div>
-
-    <div class="col-md-2">
-        <button class="btn btn-outline-primary w-100">
-            Search
-        </button>
-    </div>
+<form class="list-toolbar" method="get" role="search">
+    <label class="visually-hidden" for="staff-search">Search staff</label>
+    <input class="form-control" id="staff-search" type="search" name="q" value="{{ query }}" placeholder="Search by name, email, code, or ID">
+    <button class="btn btn-outline-primary" type="submit">Search</button>
 </form>
 
 <div class="card">
@@ -162,11 +154,7 @@
                 </tr>
 
                 {% else %}
-                <tr>
-                    <td colspan="7" class="text-muted">
-                        No staff found.
-                    </td>
-                </tr>
+                <tr><td colspan="7"><div class="empty-state"><strong>No staff found</strong><span>Try another search term or add a staff member.</span></div></td></tr>
                 {% endfor %}
             </tbody>
         </table>

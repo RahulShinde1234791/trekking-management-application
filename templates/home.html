@@ -3,11 +3,45 @@
 {% block title %}Home - Trekking Management{% endblock %}
 
 {% block content %}
-<div class="p-4 bg-white border rounded">
-    <h1 class="h3">Trekking Management Application</h1>
-    <p class="mb-3">Manage treks, staff approvals, bookings, and participant history using Flask and SQLite.</p>
-    <a class="btn btn-primary" href="{{ url_for('auth.login') }}">Login</a>
-    <a class="btn btn-outline-secondary" href="{{ url_for('auth.register_user') }}">Register as Trekker</a>
-    <a class="btn btn-outline-secondary" href="{{ url_for('auth.register_staff') }}">Register as Staff</a>
-</div>
+<section class="landing-hero" aria-labelledby="landing-title">
+    <div>
+        <span class="landing-eyebrow">Plan your next trail</span>
+        <h1 id="landing-title">The outdoors is closer than you think.</h1>
+        <p>
+            Discover guided treks, find your pace, and keep every booking
+            organized from one place.
+        </p>
+        <div class="landing-hero__actions">
+            <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register_user') }}">
+                Start exploring
+            </a>
+            <a class="btn btn-outline-light btn-lg" href="{{ url_for('auth.login') }}">
+                Sign in
+            </a>
+        </div>
+    </div>
+
+    <aside class="landing-highlight">
+        <strong>From first steps to summit views</strong>
+        <span>
+            Browse open treks, book a place, and follow your trip status
+            through your personal dashboard.
+        </span>
+    </aside>
+</section>
+
+<section class="landing-features" aria-label="What you can do">
+    <article class="landing-feature">
+        <h2>Find your trail</h2>
+        <p>Explore treks by location and difficulty, with availability at a glance.</p>
+    </article>
+    <article class="landing-feature">
+        <h2>Keep plans together</h2>
+        <p>Review upcoming bookings, cancellations, and completed trips in your history.</p>
+    </article>
+    <article class="landing-feature">
+        <h2>Guided by a team</h2>
+        <p>Staff and administrators coordinate trek details and participant updates.</p>
+    </article>
+</section>
 {% endblock %}

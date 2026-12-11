@@ -3,7 +3,13 @@
 {% block title %}Trekking History - Trekking Management{% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-3">Your Trekking History</h1>
+<div class="page-header">
+    <div>
+        <span class="page-eyebrow">Your account</span>
+        <h1>Your trekking history</h1>
+        <p class="page-description">A record of your upcoming and past adventures.</p>
+    </div>
+</div>
 
 <div class="card">
     <div class="table-responsive">
@@ -49,7 +55,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="6" class="text-muted">No trekking history yet.</td></tr>
+                <tr><td colspan="6"><div class="empty-state"><strong>Your story starts here</strong><span>You haven’t booked a trek yet.</span><a href="{{ url_for('user.user_treks') }}" class="btn btn-primary btn-sm mt-2">Explore treks</a></div></td></tr>
             {% endfor %}
             </tbody>
         </table>

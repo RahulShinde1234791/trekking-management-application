@@ -3,7 +3,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from auth.routes import get_current_user, is_valid_phone, role_required
 from extensions import db
 from models import Trek, Booking
-from utils import update_booking_status
+from utils import complete_booked_participants, update_booking_status
 from . import staff_bp
 
 def get_assigned_trek_or_404(trek_id):
@@ -13,11 +13,6 @@ def get_assigned_trek_or_404(trek_id):
         assigned_staff_id=staff.id
     ).first_or_404()
 
-def complete_booked_participants(trek):
-    for booking in trek.bookings:
-        if booking.status == "Booked":
-            booking.status = "Completed"
-
 @staff_bp.route("/staff/dashboard")
 @role_required("staff")
 def staff_dashboard():
@@ -26,7 +21,7 @@ def staff_dashboard():
     treks = (
         Trek.query
         .filter_by(assigned_staff_id=staff.id)
-        .order_by(Trek.start_date.asc())
+        .order_by(Trek.start_date.asc().nullslast(), Trek.name.asc())
         .all()
     )
 
@@ -53,25 +48,28 @@ def staff_profile():
             flash("Please enter a valid phone number.", "danger")
             return render_template("staff/profile.html", staff=staff)
 
-        staff.name = name
-        staff.phone = phone
-
         profile = staff.staff_profile
+        experience_value = None
 
         if profile:
-            profile.contact_details = request.form.get(
-                "contact_details", ""
-            ).strip()
-            profile.bio = request.form.get("bio", "").strip()
-
             try:
-                profile.experience_years = max(
+                experience_value = max(
                     0,
                     int(request.form.get("experience_years", "0") or 0),
                 )
             except ValueError:
                 flash("Experience must be a number.", "danger")
                 return render_template("staff/profile.html", staff=staff)
+
+        staff.name = name
+        staff.phone = phone
+
+        if profile:
+            profile.contact_details = request.form.get(
+                "contact_details", ""
+            ).strip()
+            profile.bio = request.form.get("bio", "").strip()
+            profile.experience_years = experience_value
 
         db.session.commit()
 

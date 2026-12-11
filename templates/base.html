@@ -10,7 +10,7 @@
         href="{{ url_for('static', filename='css/style.css') }}"
     >
 </head>
-<body class="bg-light">
+<body class="{% block body_class %}{% endblock %}">
 <header class="site-header">
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
         <div class="container">
@@ -34,19 +34,19 @@
                 <div class="navbar-nav ms-auto">
                     {% if current_user %}
                         {% if current_user.role == "admin" %}
-                            <a class="nav-link" href="{{ url_for('admin.admin_dashboard') }}">Dashboard</a>
-                            <a class="nav-link" href="{{ url_for('admin.admin_treks') }}">Treks</a>
-                            <a class="nav-link" href="{{ url_for('admin.admin_staff') }}">Staff</a>
-                            <a class="nav-link" href="{{ url_for('admin.admin_users') }}">Users</a>
-                            <a class="nav-link" href="{{ url_for('admin.admin_bookings') }}">Bookings</a>
+                            <a class="nav-link {% if request.endpoint == 'admin.admin_dashboard' %}active{% endif %}" {% if request.endpoint == 'admin.admin_dashboard' %}aria-current="page"{% endif %} href="{{ url_for('admin.admin_dashboard') }}">Dashboard</a>
+                            <a class="nav-link {% if request.endpoint in ['admin.admin_treks', 'admin.create_trek', 'admin.edit_trek'] %}active{% endif %}" {% if request.endpoint in ['admin.admin_treks', 'admin.create_trek', 'admin.edit_trek'] %}aria-current="page"{% endif %} href="{{ url_for('admin.admin_treks') }}">Treks</a>
+                            <a class="nav-link {% if request.endpoint in ['admin.admin_staff', 'admin.create_staff', 'admin.edit_staff'] %}active{% endif %}" {% if request.endpoint in ['admin.admin_staff', 'admin.create_staff', 'admin.edit_staff'] %}aria-current="page"{% endif %} href="{{ url_for('admin.admin_staff') }}">Staff</a>
+                            <a class="nav-link {% if request.endpoint == 'admin.admin_users' %}active{% endif %}" {% if request.endpoint == 'admin.admin_users' %}aria-current="page"{% endif %} href="{{ url_for('admin.admin_users') }}">Users</a>
+                            <a class="nav-link {% if request.endpoint == 'admin.admin_bookings' %}active{% endif %}" {% if request.endpoint == 'admin.admin_bookings' %}aria-current="page"{% endif %} href="{{ url_for('admin.admin_bookings') }}">Bookings</a>
                         {% elif current_user.role == "staff" %}
-                            <a class="nav-link" href="{{ url_for('staff.staff_dashboard') }}">Dashboard</a>
-                            <a class="nav-link" href="{{ url_for('staff.staff_profile') }}">Profile</a>
+                            <a class="nav-link {% if request.endpoint in ['staff.staff_dashboard', 'staff.staff_trek_detail'] %}active{% endif %}" {% if request.endpoint in ['staff.staff_dashboard', 'staff.staff_trek_detail'] %}aria-current="page"{% endif %} href="{{ url_for('staff.staff_dashboard') }}">Dashboard</a>
+                            <a class="nav-link {% if request.endpoint == 'staff.staff_profile' %}active{% endif %}" {% if request.endpoint == 'staff.staff_profile' %}aria-current="page"{% endif %} href="{{ url_for('staff.staff_profile') }}">Profile</a>
                         {% else %}
-                            <a class="nav-link" href="{{ url_for('user.user_dashboard') }}">Dashboard</a>
-                            <a class="nav-link" href="{{ url_for('user.user_treks') }}">Treks</a>
-                            <a class="nav-link" href="{{ url_for('user.user_history') }}">History</a>
-                            <a class="nav-link" href="{{ url_for('user.user_profile') }}">Profile</a>
+                            <a class="nav-link {% if request.endpoint == 'user.user_dashboard' %}active{% endif %}" {% if request.endpoint == 'user.user_dashboard' %}aria-current="page"{% endif %} href="{{ url_for('user.user_dashboard') }}">Dashboard</a>
+                            <a class="nav-link {% if request.endpoint == 'user.user_treks' %}active{% endif %}" {% if request.endpoint == 'user.user_treks' %}aria-current="page"{% endif %} href="{{ url_for('user.user_treks') }}">Treks</a>
+                            <a class="nav-link {% if request.endpoint == 'user.user_history' %}active{% endif %}" {% if request.endpoint == 'user.user_history' %}aria-current="page"{% endif %} href="{{ url_for('user.user_history') }}">History</a>
+                            <a class="nav-link {% if request.endpoint == 'user.user_profile' %}active{% endif %}" {% if request.endpoint == 'user.user_profile' %}aria-current="page"{% endif %} href="{{ url_for('user.user_profile') }}">Profile</a>
                         {% endif %}
 
                         <div class="nav-item dropdown">
@@ -87,9 +87,9 @@
                             </ul>
                         </div>
                     {% else %}
-                        <a class="nav-link" href="{{ url_for('auth.login') }}">Login</a>
-                        <a class="nav-link" href="{{ url_for('auth.register_user') }}">User Register</a>
-                        <a class="nav-link" href="{{ url_for('auth.register_staff') }}">Staff Register</a>
+                        <a class="nav-link {% if request.endpoint == 'auth.login' %}active{% endif %}" {% if request.endpoint == 'auth.login' %}aria-current="page"{% endif %} href="{{ url_for('auth.login') }}">Login</a>
+                        <a class="nav-link {% if request.endpoint == 'auth.register_user' %}active{% endif %}" {% if request.endpoint == 'auth.register_user' %}aria-current="page"{% endif %} href="{{ url_for('auth.register_user') }}">Join as Trekker</a>
+                        <a class="nav-link {% if request.endpoint == 'auth.register_staff' %}active{% endif %}" {% if request.endpoint == 'auth.register_staff' %}aria-current="page"{% endif %} href="{{ url_for('auth.register_staff') }}">Staff Registration</a>
                     {% endif %}
                 </div>
             </div>
@@ -97,7 +97,7 @@
     </nav>
 </header>
 
-<main class="container py-4 page-content">
+<main class="container page-content">
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
             {% for category, message in messages %}
@@ -111,6 +111,13 @@
 
     {% block content %}{% endblock %}
 </main>
+
+<footer class="site-footer">
+    <div class="container">
+        <span>Trekking Management</span>
+        <span>Make room for the outdoors.</span>
+    </div>
+</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>

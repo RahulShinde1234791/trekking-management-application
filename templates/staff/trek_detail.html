@@ -3,10 +3,11 @@
 {% block title %}Manage Trek - Trekking Management{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="page-header">
     <div>
-        <h1 class="h3 mb-1">{{ trek.name }}</h1>
-        <div class="text-muted">{{ trek.location }} · {{ trek.difficulty }} · {{ trek.duration_days }} days</div>
+        <span class="page-eyebrow">Assigned trek</span>
+        <h1>{{ trek.name }}</h1>
+        <p class="page-description">{{ trek.location }} · {{ trek.difficulty }} · {{ trek.duration_days }} days</p>
     </div>
     <a class="btn btn-outline-secondary" href="{{ url_for('staff.staff_dashboard') }}">Back</a>
 </div>
@@ -14,7 +15,7 @@
 <div class="row g-4">
     <div class="col-lg-4">
         <div class="card">
-            <div class="card-header">Update Trek</div>
+            <div class="card-header">Trek details</div>
             <div class="card-body">
                 <form method="post" action="{{ url_for('staff.update_staff_trek', trek_id=trek.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -37,7 +38,7 @@
     </div>
     <div class="col-lg-8">
         <div class="card">
-            <div class="card-header">Registered Trekkers</div>
+            <div class="card-header">Participants <span class="text-muted">({{ trek.bookings|length }})</span></div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0 align-middle">
                     <thead><tr><th>Name</th><th>Email</th><th>Booking Date</th><th>Booking Status</th><th>Trek Status</th><th>Update</th></tr></thead>
@@ -60,7 +61,7 @@
                             <td>
                                 <form class="d-flex gap-2" method="post" action="{{ url_for('staff.update_participant_status', booking_id=booking.id) }}">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <select class="form-select form-select-sm" name="status">
+                                    <select class="form-select form-select-sm" name="status" aria-label="Booking status for {{ booking.user.name }}">
                                         {% if booking.status == "Booked" %}
                                             <option value="Booked" selected>Booked</option>
                                             <option value="Cancelled">Cancelled</option>
@@ -79,7 +80,7 @@
                             </td>
                         </tr>
                     {% else %}
-                        <tr><td colspan="6" class="text-muted">No trekkers registered for this trek yet.</td></tr>
+                        <tr><td colspan="6"><div class="empty-state"><strong>No participants yet</strong><span>Bookings will show here when trekkers reserve a place.</span></div></td></tr>
                     {% endfor %}
                     </tbody>
                 </table>

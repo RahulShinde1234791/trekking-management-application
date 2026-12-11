@@ -3,7 +3,6 @@ import re
 
 from flask import (
     Blueprint,
-    app,
     flash,
     redirect,
     render_template,
@@ -49,6 +48,11 @@ def login_required(view_func):
                 "This account has been deactivated and can no longer be used.",
                 "danger",
             )
+            return redirect(url_for("auth.login"))
+
+        if user.status == "pending":
+            session.clear()
+            flash("This account is pending approval.", "warning")
             return redirect(url_for("auth.login"))
 
         return view_func(*args, **kwargs)
@@ -243,6 +247,9 @@ def login():
             if user.status != "active" or not profile or profile.approval_status != "approved":
                 flash("Your staff account is waiting for admin approval.", "warning")
                 return render_template("auth/login.html")
+        elif user.status == "pending":
+            flash("Your account is pending activation.", "warning")
+            return render_template("auth/login.html")
 
         session.clear()
         session["user_id"] = user.id

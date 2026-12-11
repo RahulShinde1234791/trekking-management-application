@@ -91,7 +91,17 @@ def update_booking_status(booking, new_status):
 
     # Booked -> Cancelled
     if old_status == "Booked" and new_status == "Cancelled":
-        booking.trek.available_slots += 1
+        if booking.trek.status in {"Completed", "Archived"}:
+            return (
+                "Bookings cannot be cancelled for completed or archived treks.",
+                "danger",
+            )
+
+        db.session.execute(
+            db.update(Trek)
+            .where(Trek.id == booking.trek_id)
+            .values(available_slots=Trek.available_slots + 1)
+        )
 
     # Cancelled -> Completed is not allowed.
     if old_status == "Cancelled" and new_status == "Completed":
@@ -102,3 +112,10 @@ def update_booking_status(booking, new_status):
 
     booking.status = new_status
     return "Booking status updated.", "success"
+
+
+def complete_booked_participants(trek):
+    """Mark all active Booked participants on a completed trek as Completed."""
+    for booking in trek.bookings:
+        if booking.status == "Booked":
+            booking.status = "Completed"

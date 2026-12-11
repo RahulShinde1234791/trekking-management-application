@@ -16,7 +16,7 @@ def user_dashboard():
     open_treks = (
         Trek.query
         .filter_by(status="Open")
-        .order_by(Trek.start_date.asc())
+        .order_by(Trek.start_date.asc().nullslast(), Trek.name.asc())
         .limit(5)
         .all()
     )
@@ -24,7 +24,7 @@ def user_dashboard():
     bookings = (
         Booking.query
         .filter_by(user_id=user.id)
-        .order_by(Booking.booking_date.desc())
+        .order_by(Booking.booking_date.desc(), Booking.id.desc())
         .all()
     )
 
@@ -171,7 +171,7 @@ def user_history():
     bookings = (
         Booking.query
         .filter_by(user_id=get_current_user().id)
-        .order_by(Booking.booking_date.desc())
+        .order_by(Booking.booking_date.desc(), Booking.id.desc())
         .all()
     )
 
@@ -191,6 +191,13 @@ def cancel_booking(booking_id):
 
     if booking.status != "Booked":
         flash("Only booked treks can be cancelled.", "warning")
+        return redirect(url_for("user.user_history"))
+
+    if booking.trek.status not in {"Open", "Closed"}:
+        flash(
+            "Bookings can only be cancelled while the trek is Open or Closed.",
+            "warning",
+        )
         return redirect(url_for("user.user_history"))
 
     message, category = update_booking_status(booking, "Cancelled")

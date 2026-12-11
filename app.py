@@ -23,8 +23,9 @@ def create_app(test_config=None):
             "",
             "change-me",
             "trekking-dev-secret-change-me",
+            "replace-with-a-long-random-secret",
         }
-        if secret_key in insecure_keys:
+        if not secret_key or secret_key in insecure_keys:
             raise RuntimeError(
                 "SECRET_KEY must be set to a strong, environment-specific value "
                 "in .env (see .env.example)."
@@ -33,6 +34,11 @@ def create_app(test_config=None):
         app.config["SECRET_KEY"] = secret_key
         app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///trekking.db"
         app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+        app.config["SESSION_COOKIE_HTTPONLY"] = True
+        app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+        app.config["SESSION_COOKIE_SECURE"] = (
+            os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+        )
     else:
         app.config.update(test_config)
 

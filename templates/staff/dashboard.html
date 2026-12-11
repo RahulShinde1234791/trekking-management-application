@@ -3,8 +3,12 @@
 {% block title %}Staff Dashboard - Trekking Management{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">Staff Dashboard</h1>
+<div class="page-header">
+    <div>
+        <span class="page-eyebrow">Team workspace</span>
+        <h1>Staff dashboard</h1>
+        <p class="page-description">Manage assigned treks and participant updates.</p>
+    </div>
     <a class="btn btn-outline-primary" href="{{ url_for('staff.staff_profile') }}">Update Profile</a>
 </div>
 
@@ -29,7 +33,7 @@
                     </td>
                 </tr>
             {% else %}
-                <tr><td colspan="6" class="text-muted">No treks assigned yet.</td></tr>
+                <tr><td colspan="6"><div class="empty-state"><strong>No treks assigned</strong><span>Assigned treks will appear here.</span></div></td></tr>
             {% endfor %}
             </tbody>
         </table>

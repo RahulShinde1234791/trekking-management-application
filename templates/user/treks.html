@@ -3,23 +3,25 @@
 {% block title %}Available Treks - Trekking Management{% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-3">Available Treks</h1>
+<div class="page-header">
+    <div>
+        <span class="page-eyebrow">Explore</span>
+        <h1>Find your next trek</h1>
+        <p class="page-description">Choose a route that matches your pace and plans.</p>
+    </div>
+</div>
 
-<form class="row g-2 mb-3" method="get">
-    <div class="col-md-4">
-        <select class="form-select" name="difficulty">
+<form class="list-toolbar trek-filters" method="get" role="search">
+        <label class="visually-hidden" for="difficulty-filter">Filter by difficulty</label>
+        <select class="form-select" id="difficulty-filter" name="difficulty">
             <option value="">All difficulties</option>
             {% for option in ["Easy", "Moderate", "Hard"] %}
                 <option value="{{ option }}" {% if difficulty == option %}selected{% endif %}>{{ option }}</option>
             {% endfor %}
         </select>
-    </div>
-    <div class="col-md-6">
-        <input class="form-control" name="location" value="{{ location }}" placeholder="Filter by location">
-    </div>
-    <div class="col-md-2">
-        <button class="btn btn-outline-primary w-100">Search</button>
-    </div>
+        <label class="visually-hidden" for="location-filter">Filter by location</label>
+        <input class="form-control" id="location-filter" type="search" name="location" value="{{ location }}" placeholder="Filter by location">
+        <button class="btn btn-outline-primary" type="submit">Apply filters</button>
 </form>
 
 <div class="trek-grid">
@@ -72,9 +74,7 @@
 
         </div>
     {% else %}
-        <div class="trek-empty">
-            No open treks match your filters.
-        </div>
+        <div class="trek-empty"><strong>No treks match these filters.</strong><span>Try another location or difficulty.</span></div>
     {% endfor %}
 </div>
 {% endblock %}
