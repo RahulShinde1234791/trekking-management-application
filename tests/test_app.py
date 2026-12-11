@@ -1269,3 +1269,9 @@ def test_bootstrap_cdn_links_include_sri(client):
     assert b'integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"' in res.data
     assert b'integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"' in res.data
     assert b'crossorigin="anonymous"' in res.data
+
+
+def test_static_assets_include_cache_max_age(client):
+    res = client.get("/static/images/mountain_scenery.webp")
+    assert res.status_code == 200
+    assert "max-age=3600" in res.headers.get("Cache-Control", "")

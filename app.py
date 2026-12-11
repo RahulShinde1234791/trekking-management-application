@@ -42,6 +42,11 @@ def create_app(test_config=None):
     else:
         app.config.update(test_config)
 
+    if app.config.get("SEND_FILE_MAX_AGE_DEFAULT") is None:
+        app.config["SEND_FILE_MAX_AGE_DEFAULT"] = int(
+            os.getenv("SEND_FILE_MAX_AGE_DEFAULT", "3600")
+        )
+
     csrf.init_app(app)
     db.init_app(app)
     app.register_blueprint(auth_bp)

@@ -696,7 +696,7 @@ body {
 }
 
 .site-header {
-    padding: 14px 0 22px;
+    padding: 8px 0 10px;
     background-image:
         linear-gradient(110deg, rgba(24, 43, 33, 0.78), rgba(24, 43, 33, 0.24)),
         url("../images/mountain_scenery.webp");
@@ -710,10 +710,10 @@ body {
 
 .site-header .navbar {
     width: min(100% - 32px, 1320px);
-    min-height: 76px;
-    padding: 0.9rem 1.5rem;
+    min-height: 56px;
+    padding: 0.5rem 1.25rem;
     border: 1px solid rgba(255, 255, 255, 0.28);
-    border-radius: 18px;
+    border-radius: 15px;
     background: rgba(31, 48, 37, 0.54) !important;
     box-shadow: 0 12px 32px rgba(16, 29, 21, 0.2);
     backdrop-filter: blur(12px);
@@ -759,18 +759,8 @@ body {
 
 .page-content {
     flex: 1 0 auto;
-    padding-top: clamp(1.25rem, 3vw, 2.5rem) !important;
-    padding-bottom: 3.5rem;
-}
-
-body.auth-page .site-header {
-    padding: 8px 0 10px;
-}
-
-body.auth-page .site-header .navbar {
-    min-height: 56px;
-    padding: 0.5rem 1.25rem;
-    border-radius: 15px;
+    padding-top: clamp(0.75rem, 1.8vw, 1.15rem) !important;
+    padding-bottom: 1.5rem;
 }
 
 body.auth-page .page-content {
@@ -788,48 +778,44 @@ body.auth-page .alert {
     padding: 0.6rem 1rem;
 }
 
-body.auth-page .site-footer .container {
-    padding-top: 0.65rem;
-    padding-bottom: 0.65rem;
-}
-
 .page-header {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: 1rem;
-    margin-bottom: 1.4rem;
+    margin-bottom: 0.9rem;
 }
 
 .page-header h1 {
     margin: 0;
-    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    font-size: clamp(1.45rem, 2.4vw, 1.85rem);
     font-weight: 780;
 }
 
 .page-eyebrow {
     display: block;
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.2rem;
     color: #64836d;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 750;
     letter-spacing: 0.12em;
     text-transform: uppercase;
 }
 
 .page-description {
-    margin: 0.4rem 0 0;
+    margin: 0.2rem 0 0;
     color: var(--text-muted);
+    font-size: 0.92rem;
 }
 
 .list-toolbar {
     display: flex;
     gap: 0.65rem;
     max-width: 760px;
-    margin-bottom: 1.15rem;
-    padding: 0.7rem;
+    margin-bottom: 0.9rem;
+    padding: 0.5rem;
     border: 1px solid #e1e7de;
-    border-radius: 14px;
+    border-radius: 12px;
     background: #fff;
 }
 
@@ -868,8 +854,8 @@ body.auth-page .site-footer .container {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    padding-top: 1.1rem;
-    padding-bottom: 1.1rem;
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
 }
 
 .site-footer span:first-child {
@@ -894,10 +880,11 @@ h3 {
 }
 
 .card-header {
-    padding: 1rem 1.25rem;
+    padding: 0.75rem 1.1rem;
     border-bottom-color: #e8ebe4;
     background: #fbfcf9;
     color: var(--forest-900);
+    font-size: 0.98rem;
 }
 
 .card-header::before {
@@ -905,7 +892,7 @@ h3 {
 }
 
 .card-body {
-    padding: 1.35rem;
+    padding: 1.1rem;
 }
 
 .table {
@@ -914,11 +901,11 @@ h3 {
 }
 
 .table thead th {
-    padding: 0.85rem 0.9rem;
+    padding: 0.65rem 0.85rem;
     border-bottom-color: #e0e6dc;
     background: #f3f6f0;
     color: #435449;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.055em;
     text-transform: uppercase;
@@ -926,7 +913,7 @@ h3 {
 }
 
 .table tbody td {
-    padding: 0.9rem;
+    padding: 0.65rem 0.85rem;
     border-color: #edf0ea;
     background: #fff;
 }
@@ -974,7 +961,7 @@ h3 {
 
 .form-control,
 .form-select {
-    min-height: 44px;
+    min-height: 38px;
     border-color: #dce3d8;
     border-radius: 10px;
 }
@@ -992,9 +979,9 @@ h3 {
 }
 
 .dashboard-intro {
-    padding: 1.75rem;
+    padding: 1.15rem 1.35rem;
     border: 1px solid #e2e8de;
-    border-radius: 20px;
+    border-radius: 16px;
     background: linear-gradient(120deg, #fff 0%, #f3f7ef 100%);
     text-align: left;
 }
@@ -1004,15 +991,16 @@ h3 {
 }
 
 .dashboard-intro h1 {
-    margin-bottom: 0.45rem;
+    margin-bottom: 0.25rem;
     color: var(--forest-900);
-    font-size: clamp(1.8rem, 3.5vw, 2.55rem);
+    font-size: clamp(1.45rem, 2.5vw, 1.9rem);
     font-weight: 750;
 }
 
 .dashboard-intro p {
+    margin-bottom: 0.85rem;
     color: var(--text-muted);
-    font-size: 1.05rem;
+    font-size: 0.96rem;
 }
 
 .dashboard-actions {
@@ -1022,19 +1010,19 @@ h3 {
 }
 
 .admin-dashboard-header {
-    padding: 0.35rem 0 0.75rem;
+    padding: 0.15rem 0 0.5rem;
 }
 
 .admin-dashboard-header h1,
 .page-heading {
-    font-size: clamp(1.7rem, 3vw, 2.2rem);
+    font-size: clamp(1.45rem, 2.4vw, 1.85rem);
     font-weight: 750;
 }
 
 .admin-stat-card {
     position: relative;
     overflow: hidden;
-    padding: 1.4rem;
+    padding: 0.95rem 1.15rem;
     transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
@@ -1044,26 +1032,27 @@ h3 {
 }
 
 .admin-stat-label {
-    font-size: 0.88rem;
+    font-size: 0.8rem;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+    margin-bottom: 0.25rem;
 }
 
 .admin-stat-value {
     color: var(--forest-800);
-    font-size: clamp(1.9rem, 3vw, 2.4rem);
+    font-size: clamp(1.55rem, 2.4vw, 1.95rem);
 }
 
 .landing-hero {
     position: relative;
     display: grid;
-    min-height: 390px;
+    min-height: 310px;
     grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.7fr);
     align-items: center;
-    gap: 2rem;
+    gap: 1.5rem;
     overflow: hidden;
-    padding: clamp(2rem, 6vw, 4.5rem);
-    border-radius: 26px;
+    padding: clamp(1.5rem, 4vw, 2.75rem);
+    border-radius: 22px;
     background:
         linear-gradient(105deg, rgba(23, 44, 33, 0.88), rgba(28, 48, 37, 0.52)),
         url("../images/mountain_scenery.webp") center 48% / cover;
