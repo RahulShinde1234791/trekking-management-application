@@ -1109,3 +1109,163 @@ def test_staff_cannot_access_unassigned_trek(client, app):
     )
     assert get_res.status_code == 404
     assert post_res.status_code == 404
+
+
+def test_logout_requires_post_and_clears_session(client, app):
+    with app.app_context():
+        user = User(
+            name="Logout User",
+            email="logout-user@example.com",
+            password_hash=generate_password_hash("password123"),
+            role="trekker",
+            status="active",
+        )
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = user_id
+
+    get_res = client.get("/logout")
+    assert get_res.status_code == 405
+    with client.session_transaction() as session:
+        assert session["user_id"] == user_id
+
+    post_res = client.post("/logout", follow_redirects=False)
+    assert post_res.status_code == 302
+    with client.session_transaction() as session:
+        assert "user_id" not in session
+
+
+def test_login_rate_limits_repeated_failures(client, app):
+    with app.app_context():
+        user = User(
+            name="Rate Limit User",
+            email="ratelimit@example.com",
+            password_hash=generate_password_hash("correctpassword"),
+            role="trekker",
+            status="active",
+        )
+        db.session.add(user)
+        db.session.commit()
+
+    for _ in range(5):
+        res = client.post(
+            "/login",
+            data={"email": "ratelimit@example.com", "password": "wrongpassword"},
+        )
+        assert res.status_code == 200
+
+    blocked = client.post(
+        "/login",
+        data={"email": "ratelimit@example.com", "password": "correctpassword"},
+    )
+    assert blocked.status_code == 429
+    with client.session_transaction() as session:
+        assert "user_id" not in session
+
+
+def test_login_success_clears_prior_failed_attempt_counter(client, app):
+    with app.app_context():
+        user = User(
+            name="Reset Limit User",
+            email="resetlimit@example.com",
+            password_hash=generate_password_hash("correctpassword"),
+            role="trekker",
+            status="active",
+        )
+        db.session.add(user)
+        db.session.commit()
+
+    for _ in range(4):
+        client.post(
+            "/login",
+            data={"email": "resetlimit@example.com", "password": "wrongpassword"},
+        )
+
+    ok_res = client.post(
+        "/login",
+        data={"email": "resetlimit@example.com", "password": "correctpassword"},
+    )
+    assert ok_res.status_code == 302
+
+    client.post("/logout")
+
+    # Should have a fresh 5-attempt allowance after successful login.
+    for _ in range(4):
+        res = client.post(
+            "/login",
+            data={"email": "resetlimit@example.com", "password": "wrongpassword"},
+        )
+        assert res.status_code == 200
+
+
+def test_change_password_validates_and_updates_password(client, app):
+    with app.app_context():
+        user = User(
+            name="Password User",
+            email="pwchange@example.com",
+            password_hash=generate_password_hash("oldpassword123"),
+            role="trekker",
+            status="active",
+        )
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
+
+    with client.session_transaction() as session:
+        session["user_id"] = user_id
+
+    bad_current = client.post(
+        "/account/password",
+        data={
+            "current_password": "wrongpassword",
+            "new_password": "newpassword123",
+            "confirm_password": "newpassword123",
+        },
+    )
+    assert bad_current.status_code == 200
+
+    mismatch = client.post(
+        "/account/password",
+        data={
+            "current_password": "oldpassword123",
+            "new_password": "newpassword123",
+            "confirm_password": "differentpassword",
+        },
+    )
+    assert mismatch.status_code == 200
+
+    success = client.post(
+        "/account/password",
+        data={
+            "current_password": "oldpassword123",
+            "new_password": "newpassword123",
+            "confirm_password": "newpassword123",
+        },
+        follow_redirects=False,
+    )
+    assert success.status_code == 302
+
+    client.post("/logout")
+
+    old_login = client.post(
+        "/login",
+        data={"email": "pwchange@example.com", "password": "oldpassword123"},
+    )
+    assert old_login.status_code == 200
+
+    new_login = client.post(
+        "/login",
+        data={"email": "pwchange@example.com", "password": "newpassword123"},
+    )
+    assert new_login.status_code == 302
+
+
+def test_bootstrap_cdn_links_include_sri(client):
+    res = client.get("/login")
+    assert res.status_code == 200
+    assert b'integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"' in res.data
+    assert b'integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"' in res.data
+    assert b'crossorigin="anonymous"' in res.data

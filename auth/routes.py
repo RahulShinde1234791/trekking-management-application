@@ -1,8 +1,11 @@
 from functools import wraps
 import re
+import threading
+import time
 
 from flask import (
     Blueprint,
+    current_app,
     flash,
     redirect,
     render_template,
@@ -19,6 +22,67 @@ from utils import generate_trekker_code, generate_staff_code
 
 
 auth_bp = Blueprint("auth", __name__)
+_LOGIN_LIMIT_LOCK = threading.Lock()
+
+
+def _get_login_attempts_state():
+    return current_app.extensions.setdefault(
+        "login_attempts",
+        {"by_account": {}, "by_ip": {}},
+    )
+
+
+def _prune_recent(buckets, key, cutoff):
+    timestamps = [ts for ts in buckets.get(key, ()) if ts > cutoff]
+    if timestamps:
+        buckets[key] = timestamps
+    else:
+        buckets.pop(key, None)
+    return timestamps
+
+
+def _is_login_rate_limited(client_ip, email):
+    if not current_app.config.get("LOGIN_RATE_LIMIT_ENABLED", True):
+        return False
+
+    window = current_app.config.get("LOGIN_WINDOW_SECONDS", 300)
+    max_account = current_app.config.get("LOGIN_MAX_ATTEMPTS", 5)
+    max_ip = current_app.config.get("LOGIN_IP_MAX_ATTEMPTS", 15)
+    cutoff = time.monotonic() - window
+    account_key = (client_ip, email)
+
+    with _LOGIN_LIMIT_LOCK:
+        state = _get_login_attempts_state()
+        account_hits = _prune_recent(state["by_account"], account_key, cutoff)
+        ip_hits = _prune_recent(state["by_ip"], client_ip, cutoff)
+        return len(account_hits) >= max_account or len(ip_hits) >= max_ip
+
+
+def _record_failed_login(client_ip, email):
+    if not current_app.config.get("LOGIN_RATE_LIMIT_ENABLED", True):
+        return
+
+    now = time.monotonic()
+    window = current_app.config.get("LOGIN_WINDOW_SECONDS", 300)
+    cutoff = now - window
+    account_key = (client_ip, email)
+
+    with _LOGIN_LIMIT_LOCK:
+        state = _get_login_attempts_state()
+        account_hits = _prune_recent(state["by_account"], account_key, cutoff)
+        account_hits.append(now)
+        state["by_account"][account_key] = account_hits
+
+        ip_hits = _prune_recent(state["by_ip"], client_ip, cutoff)
+        ip_hits.append(now)
+        state["by_ip"][client_ip] = ip_hits
+
+
+def _clear_failed_login(client_ip, email):
+    account_key = (client_ip, email)
+    with _LOGIN_LIMIT_LOCK:
+        state = _get_login_attempts_state()
+        state["by_account"].pop(account_key, None)
 
 
 def get_current_user():
@@ -66,11 +130,6 @@ def role_required(*roles):
         @login_required
         def wrapper(*args, **kwargs):
             user = get_current_user()
-
-            if user.status == "blacklisted":
-                session.clear()
-                flash("This account is blacklisted.", "danger")
-                return redirect(url_for("auth.login"))
 
             if user.role not in roles:
                 flash("You do not have permission to access that page.", "danger")
@@ -222,9 +281,19 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        client_ip = request.remote_addr or "unknown"
+
+        if _is_login_rate_limited(client_ip, email):
+            flash(
+                "Too many login attempts. Please wait a few minutes and try again.",
+                "danger",
+            )
+            return render_template("auth/login.html"), 429
+
         user = User.query.filter_by(email=email).first()
 
         if not user or not check_password_hash(user.password_hash, password):
+            _record_failed_login(client_ip, email)
             flash("Invalid email or password.", "danger")
             return render_template("auth/login.html")
 
@@ -251,6 +320,7 @@ def login():
             flash("Your account is pending activation.", "warning")
             return render_template("auth/login.html")
 
+        _clear_failed_login(client_ip, email)
         session.clear()
         session["user_id"] = user.id
         flash(f"Welcome, {user.name}.", "success")
@@ -258,7 +328,49 @@ def login():
 
     return render_template("auth/login.html")
 
-@auth_bp.route("/logout")
+
+@auth_bp.route("/account/password", methods=["GET", "POST"])
+@role_required("admin", "staff", "trekker")
+def change_password():
+    user = get_current_user()
+
+    if request.method == "POST":
+        current_password = request.form.get("current_password", "")
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not current_password or not new_password or not confirm_password:
+            flash("All password fields are required.", "danger")
+            return render_template("auth/change_password.html")
+
+        if not check_password_hash(user.password_hash, current_password):
+            flash("Current password is incorrect.", "danger")
+            return render_template("auth/change_password.html")
+
+        if len(new_password) < 8:
+            flash("New password must be at least 8 characters.", "danger")
+            return render_template("auth/change_password.html")
+
+        if new_password == current_password:
+            flash("New password must be different from your current password.", "danger")
+            return render_template("auth/change_password.html")
+
+        if new_password != confirm_password:
+            flash("New password and confirmation do not match.", "danger")
+            return render_template("auth/change_password.html")
+
+        user.password_hash = generate_password_hash(new_password)
+        db.session.commit()
+
+        session.clear()
+        session["user_id"] = user.id
+        flash("Password updated successfully.", "success")
+        return redirect_to_dashboard(user)
+
+    return render_template("auth/change_password.html")
+
+
+@auth_bp.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     flash("You have been logged out.", "info")
